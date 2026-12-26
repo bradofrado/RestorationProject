@@ -32,6 +32,26 @@ There is lot's of information surrounding the history of the LDS church. Some go
 
 If you want to contribute to this probject, here is some info about the development of the site.
 
+### **Getting started**
+
+You need Node 20 and [Docker](https://docs.docker.com/get-started/get-docker/).
+
+```sh
+npm install
+cp .env.example .env     # if you do not have a .env yet
+npx prisma generate
+npm run compose          # starts Postgres, migrates it and adds sample data
+npm run dev
+```
+
+Sign in at <http://localhost:3000/login> with `editor@example.com` and `password` to use the editor. This account only exists in the sample data.
+
+- `npm run compose` keeps your data: it applies new migrations, and only adds the sample data to an empty database.
+- `npm run compose:reset` **deletes the local database** and starts again from the sample data.
+- If something looks wrong, run `docker compose -f devops/docker-compose.yml logs migrate seed`.
+
+The sample data is in `prisma/seed.sql`. Its timeline events are real, but the essays are short samples and the map positions are made up.
+
 ### **Stack**
 
 This app was made using the [T3 Stack](https://create.t3.gg/) (Next.js typescript, tailwind css, TRPC, and prisma sqlite).

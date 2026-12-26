@@ -14,6 +14,7 @@
     "test:watch": "jest --watch",
     "remote-build": "npx prisma generate && npx prisma migrate deploy && next build",
     "compose": "docker compose -f devops/docker-compose.yml up --build -d",
+    "compose:reset": "docker compose -f devops/docker-compose.yml down -v && npm run compose",
     "db:seed": "pg_dump $DATABASE_URL | psql -h localhost -U postgres -d app"
   },
   "dependencies": {
