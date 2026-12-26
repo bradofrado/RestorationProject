@@ -74,6 +74,18 @@ const allTexts = [
 const events = () => screen.getByRole('region', { name: 'Events' });
 const scrollTo = (top: number) =>
   fireEvent.scroll(events(), { target: { scrollTop: top } });
+/**
+ * Waits for the browser to go back, however long that takes. A time limit fails
+ * when the computer is busy, as it sometimes is in CI.
+ */
+const goBack = () =>
+  act(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener('popstate', () => resolve(), { once: true });
+        window.history.back();
+      })
+  );
 /** The label of the highlighted bar */
 const highlighted = () =>
   screen
@@ -159,8 +171,8 @@ describe('<TimelineView/>', () => {
     expect(events().scrollTop).toBe(YEAR_HEIGHT);
     await user.click(button('1836, 1 event'));
     expect(events().scrollTop).toBe(3 * YEAR_HEIGHT);
-    act(() => window.history.back());
-    await waitFor(() => expect(events().scrollTop).toBe(YEAR_HEIGHT));
+    await goBack();
+    expect(events().scrollTop).toBe(YEAR_HEIGHT);
     expect(highlighted()).toEqual(['1829, 1 event']);
   });
 
