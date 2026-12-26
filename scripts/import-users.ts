@@ -3,12 +3,13 @@
  * id and role. It never writes to the database, and skips accounts that are
  * already in Clerk, so it can run again.
  *
- *   npm run users:import              only prints what it would do
- *   npm run users:import -- --write   creates the users, and asks about each
- *                                     editor and admin account first
+ *   pnpm users:import           only prints what it would do
+ *   pnpm users:import --write   creates the users, and asks about each editor
+ *                               and admin account first
  *
- * It needs DATABASE_URL and CLERK_SECRET_KEY. Try it on a Clerk development
- * instance first, which allows 100 users.
+ * It needs DATABASE_URL and CLERK_SECRET_KEY, which come from .env, or from
+ * .env.prod with `pnpm withenv-prod pnpm users:import`. Try it on a Clerk
+ * development instance first, which allows 100 users.
  */
 import { createClerkClient } from '@clerk/backend';
 import { PrismaClient } from '@prisma/client';

@@ -24,7 +24,7 @@ const setup = async () => {
   } finally {
     await db.$disconnect();
   }
-  run('npx', 'prisma', 'migrate', 'deploy');
+  run('prisma', 'migrate', 'deploy');
 
   return () => {
     if (!isExternal && !isKept) compose('down', '-v');

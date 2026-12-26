@@ -2,7 +2,7 @@
  * Checks that every essay that is not deleted reads the same from its document
  * as from the old blocks. It only reads. Run it after copy-essays.ts --write.
  *
- *   DATABASE_URL=... npm run essays:verify
+ *   DATABASE_URL=... pnpm essays:verify
  */
 import { PrismaClient } from '@prisma/client';
 import { getCategories } from '~/server/dao/categoriesDAO';

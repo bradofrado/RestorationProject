@@ -2,8 +2,8 @@
  * Copies every essay that is not deleted from the old blocks to EssayDocument.
  * It never writes to another table.
  *
- *   DATABASE_URL=... npm run essays:copy              only prints what it would do
- *   DATABASE_URL=... npm run essays:copy -- --write   writes the documents
+ *   DATABASE_URL=... pnpm essays:copy           only prints what it would do
+ *   DATABASE_URL=... pnpm essays:copy --write   writes the documents
  *
  * It skips essays that were saved in the new editor. `--reset` overwrites those
  * too. Only use it right before release 3 goes live, while drafts in the new

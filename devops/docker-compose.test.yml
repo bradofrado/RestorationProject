@@ -1,4 +1,4 @@
-# The throwaway Postgres for `npm run test:integration`. It keeps its data in
+# The throwaway Postgres for `pnpm test:integration`. It keeps its data in
 # memory, and its port differs from the development database.
 name: restoration-project-test
 

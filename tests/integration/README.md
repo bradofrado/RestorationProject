@@ -3,9 +3,9 @@
 These send real requests to the site's own route handlers, which use a real Postgres. No server is needed.
 
 ```sh
-npm run test:integration                         # starts Postgres in Docker, runs the tests, removes it
-INTEGRATION_KEEP_DB=1 npm run test:integration   # leaves Postgres running on port 55433
-INTEGRATION_DB=external npm run test:integration # uses a database that is already running, as CI does
+pnpm test:integration                            # starts Postgres in Docker, runs the tests, removes it
+INTEGRATION_KEEP_DB=1 pnpm test:integration      # leaves Postgres running on port 55433
+INTEGRATION_DB=external pnpm test:integration    # uses a database that is already running, as CI does
 ```
 
 The suite clears every table before each test. It therefore stops before touching anything if the database is not named `restoration_test`. With `INTEGRATION_DB=external`, set `INTEGRATION_DATABASE_URL` to use another server.

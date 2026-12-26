@@ -1,4 +1,4 @@
-# Local Postgres for development. `npm run compose` starts it, applies the
+# Local Postgres for development. `pnpm compose` starts it, applies the
 # Prisma migrations and, if the database is empty, loads prisma/seed.sql.
 name: restoration-project
 
@@ -27,7 +27,7 @@ services:
       retries: 30
 
   migrate:
-    # Keep the Prisma version in step with package-lock.json
+    # Keep the Prisma version in step with pnpm-lock.yaml
     image: node:26
     working_dir: /app
     command: ['npx', '--yes', 'prisma@6.15.0', 'migrate', 'deploy']
