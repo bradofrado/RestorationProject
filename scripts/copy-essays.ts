@@ -12,7 +12,10 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { parseArgs } from 'node:util';
 import { prismaToComponent } from '~/server/dao/pageDAO';
 import { convertBlocks } from '~/utils/essay-document/convert-blocks';
-import { type EssayDocumentBlock } from '~/utils/essay-document/schema';
+import {
+  type EssayDocumentBlock,
+  findBadLinks,
+} from '~/utils/essay-document/schema';
 import { printDatabase } from './print-database';
 
 const { values: options } = parseArgs({
@@ -72,6 +75,11 @@ const main = async () => {
           }): ${page.settings.length} old blocks to ${
             countBlocks(blocks) || 'an empty document'
           }`
+        );
+        findBadLinks(blocks).forEach((link) =>
+          console.log(
+            `  Warning: the new editor cannot save this link: ${link}`
+          )
         );
         if (isSkipped) continue;
         copied++;

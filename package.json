@@ -23,6 +23,9 @@
     "essays:verify": "tsx --tsconfig scripts/tsconfig.json scripts/verify-essays.ts"
   },
   "dependencies": {
+    "@blocknote/ariakit": "0.59.0",
+    "@blocknote/core": "0.59.0",
+    "@blocknote/react": "0.59.0",
     "@emotion/react": "^11.11.0",
     "@emotion/styled": "^11.11.0",
     "@headlessui/react": "^2.2.7",

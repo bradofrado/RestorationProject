@@ -4,8 +4,11 @@ import {
   toInline,
   type OldBlock,
 } from '~/utils/essay-document/convert-blocks';
+import { getEssay, getFootnotes } from '~/utils/essay';
+import { getDocumentCitations } from '~/utils/essay-document/citations';
 import {
   essayDocumentSchema,
+  essayDraftSchema,
   parseItemIds,
   parseLinks,
 } from '~/utils/essay-document/schema';
@@ -200,5 +203,89 @@ describe('compareEssay', () => {
     expect(compareEssay(page, change(), categories).join('\n')).toContain(
       `${part}, line`
     );
+  });
+});
+
+describe('getDocumentCitations', () => {
+  it('finds the same citations as the published page, in the same order', () => {
+    const page = createPage([
+      ['Paragraph', 'One[https://a.com/a] two[https://a.com/b]'],
+      ['Timeline', '7', { dotColor: '#ad643a', timelineItemIds: [72] }],
+      [
+        'Quote',
+        '1 Verse[https://a.com/c]',
+        { quote: '', reference: '', links: ['https://a.com/d'], isVerse: true },
+      ],
+      ['List', 'custom', { group: false, items: ['Item[https://a.com/a]'] }],
+      ['List', '7', { group: true, items: [] }],
+    ]);
+    const citations = getDocumentCitations(
+      convertBlocks(page.settings),
+      categories
+    );
+    expect(citations.map(({ link }) => link.slice(-1))).toEqual([
+      'a',
+      'b',
+      '2',
+      'c',
+      'd',
+      'a',
+      '1',
+      '2',
+    ]);
+    expect(getFootnotes(citations)).toEqual(
+      getEssay(page, categories).footnotes
+    );
+  });
+
+  it('counts blocks that are indented under another one', () => {
+    const [item] = convert(['Paragraph', 'In[https://a.com/a]']);
+    const [parent] = convert(['Paragraph', 'Out[https://a.com/b]']);
+    expect(
+      getDocumentCitations([{ ...parent!, children: [item!] }], [])
+    ).toMatchObject([{ link: 'https://a.com/b' }, { link: 'https://a.com/a' }]);
+  });
+});
+
+describe('essayDraftSchema', () => {
+  const paragraph = (item: unknown) => [
+    {
+      id: 'a',
+      type: 'paragraph',
+      props: { textColor: 'red', textAlignment: 'left' },
+      content: [item],
+      children: [],
+    },
+  ];
+
+  it('leaves out colors and styles that essays do not use', () => {
+    const [block] = essayDraftSchema.parse(
+      paragraph({ ...text('Hi', true), styles: { bold: true, code: true } })
+    );
+    expect(block).toEqual({
+      id: 'a',
+      type: 'paragraph',
+      props: {},
+      content: [text('Hi', true)],
+      children: [],
+    });
+  });
+
+  it.each([
+    footnote('javascript:alert(1)'),
+    footnote(''),
+    { type: 'link', href: 'mailto:a@example.com', content: [] },
+  ])('refuses the link in %j', (item) => {
+    const nested = [{ ...paragraph(text('Hi'))[0], children: paragraph(item) }];
+    expect(
+      essayDraftSchema.safeParse(nested).error?.issues[0]?.message
+    ).toMatch('must start with https://');
+  });
+
+  it('refuses an essay that is too long', () => {
+    const { error } = essayDraftSchema.safeParse(
+      paragraph(text('a'.repeat(1_000_001)))
+    );
+    expect(error?.issues[0]?.message).toBe('The essay is too long to save');
   });
 });

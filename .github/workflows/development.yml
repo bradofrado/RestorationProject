@@ -35,6 +35,9 @@ jobs:
       - name: 'generate prisma types'
         run: npx prisma generate
 
+      - name: 'Set up environment variables'
+        run: cat .env.development > .env
+
       - name: '🔍 run tests'
         run: npm run test --if-present
 
