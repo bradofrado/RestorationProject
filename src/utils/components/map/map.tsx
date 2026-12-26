@@ -33,8 +33,8 @@ export const Map: React.FunctionComponent<MapProps> = ({ categories }) => {
       []
     )
     .sort((a, b) => {
-      const aDate = a.date?.getTime() ?? 0;
-      const bDate = b.date?.getTime() ?? 0;
+      const aDate = a.sortTime ?? 0;
+      const bDate = b.sortTime ?? 0;
       if (aDate < bDate) {
         return -1;
       } else if (aDate > bDate) {

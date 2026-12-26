@@ -122,6 +122,7 @@ The back end is implented with the [Trpc](https://trpc.io/) framework (still typ
 All of the routes will have their own files in /src/server/api/routers. If you need a new router, then just look at the format of an existing one. Some highlights:
 
 - The name of the route is a property of an object in `createTRPCRouter`. You have to define the access level of the route (`publicProcedure` for public routes, `protectedProcedure` for users that are logged in, and `criticalProcedure` for users that are admins) then if it takes an input, pass in a schema validator (defined in /src/utils/types), then either query or mutation. If it is a GET request, use query. If it is a POST or anything else, use mutation.
+- Changes to events, topics and essays go through `src/server/services`, which check who may make them. The router only checks the input, calls a service and revalidates pages.
 - Once you get to query or mutation, the properties `input` and `ctx` are passed in as parameters. `input` is just the input that is defined using the schema validator, and `ctx` is an object that has the user session object and the prisma db object to do database operations on.
 
 ### **Prisma**
@@ -133,6 +134,8 @@ Prisma does database joins on its own, but it requires some setup. If you need t
 ### **Testing with Jest**
 
 The testing is done in [Jest](https://jestjs.io/). Go ahead and look at the docs and examples of testing already implemented for info. Ideally any new functionality will have an associated test with it.
+
+`npm run test:integration` sends requests to the API against a real Postgres, which it starts with Docker. See [its README](tests/integration/README.md).
 
 Existing functionality that needs tests:
 

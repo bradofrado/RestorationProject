@@ -2,7 +2,7 @@ import { type FC, useState } from 'react';
 import Modal from '../../base/modal';
 import { useGetCategory } from '~/utils/services/TimelineService';
 import { CheckboxInput } from '../../base/input';
-import { DateFormat } from '~/utils/utils';
+import { formatEventDate } from '~/utils/event-date';
 
 interface SelectTimelineItemsModalProps {
   categoryId: number;
@@ -51,9 +51,7 @@ export const SelectTimelineItemsModal: FC<SelectTimelineItemsModalProps> = ({
             />
             <div className="grid grid-cols-4 items-center gap-2">
               <div>
-                {item.date
-                  ? DateFormat.fullTextRange(item.date, item.endDate)
-                  : ''}{' '}
+                {item.date ? formatEventDate(item.date, item.endDate) : ''}{' '}
               </div>
               <div className="col-span-3">{item.text}</div>
             </div>

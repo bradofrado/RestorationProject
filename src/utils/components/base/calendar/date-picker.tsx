@@ -3,12 +3,12 @@ import { useRangeCalendarState } from '@react-stately/calendar';
 import { useRangeCalendar } from '@react-aria/calendar';
 import { useLocale } from '@react-aria/i18n';
 import {
-  CalendarDate,
+  type CalendarDate,
   createCalendar,
   getDayOfWeek,
-  getLocalTimeZone,
   getWeeksInMonth,
   isSameDay,
+  parseDate,
 } from '@internationalized/date';
 import {
   type CalendarState,
@@ -97,33 +97,21 @@ export const DatePicker = <T extends DateValue>(
 };
 
 type DateRangePickerProps = {
-  start: Date | null;
-  end: Date | null;
-  onChange: (start: Date, end?: Date) => void;
+  /** Days such as `1830-04-06`, which have no time zone */
+  start: string | null;
+  end: string | null;
+  onChange: (start: string, end: string) => void;
 };
 export const DateRangePicker = (props: DateRangePickerProps) => {
   const options = {
+    'aria-label': 'Date',
     value:
       props.start && props.end
-        ? {
-            start: new CalendarDate(
-              props.start.getFullYear(),
-              props.start.getMonth() + 1,
-              props.start.getDate()
-            ),
-            end: new CalendarDate(
-              props.end.getFullYear(),
-              props.end.getMonth() + 1,
-              props.end.getDate()
-            ),
-          }
+        ? { start: parseDate(props.start), end: parseDate(props.end) }
         : null,
     onChange: (range: DateRange | null) => {
       if (range) {
-        props.onChange(
-          range.start.toDate(getLocalTimeZone()),
-          range.end?.toDate(getLocalTimeZone())
-        );
+        props.onChange(range.start.toString(), range.end.toString());
       }
     },
   };

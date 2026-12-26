@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryStateProvider } from '~/utils/components/hooks/query-state';
 import { TimelineView } from '~/utils/components/Timeline/timeline-view';
 import { getEvents, getTopics } from '~/utils/get-events';
-import { createCategory, createItem, utah } from './fixtures';
+import { createCategory, createItem } from './fixtures';
 import { setUrl } from './navigation-mock';
 import { act, fireEvent, render, screen, waitFor, within } from './util';
 
@@ -11,7 +11,7 @@ jest.mock('next/navigation', () =>
 );
 
 const plates = createItem({
-  date: utah(1827, 9, 22),
+  date: '1827-09-22',
   text: 'Joseph obtains the plates',
   links: [
     { link: 'https://example.com/a', note: 'A letter' },
@@ -23,22 +23,22 @@ const categories = [
     id: 1,
     name: 'Book of Mormon',
     pageId: 'essay',
-    items: [plates, createItem({ date: utah(1829), text: 'Translation' })],
+    items: [plates, createItem({ date: '1829-01-01', text: 'Translation' })],
   }),
   createCategory({
     id: 2,
     name: 'Zion',
     items: [
       plates,
-      createItem({ date: utah(1831), text: 'Missouri' }),
-      createItem({ date: utah(1852), text: 'Announcement' }),
-      createItem({ date: utah(1883), text: 'Interview' }),
+      createItem({ date: '1831-01-01', text: 'Missouri' }),
+      createItem({ date: '1852-01-01', text: 'Announcement' }),
+      createItem({ date: '1883-01-01', text: 'Interview' }),
     ],
   }),
   createCategory({
     id: 3,
     name: 'Temple',
-    items: [createItem({ date: utah(1836), text: 'Kirtland' })],
+    items: [createItem({ date: '1836-01-01', text: 'Kirtland' })],
   }),
 ];
 
@@ -74,6 +74,18 @@ const allTexts = [
 const events = () => screen.getByRole('region', { name: 'Events' });
 const scrollTo = (top: number) =>
   fireEvent.scroll(events(), { target: { scrollTop: top } });
+/**
+ * Waits for the browser to go back, however long that takes. A time limit fails
+ * when the computer is busy, as it sometimes is in CI.
+ */
+const goBack = () =>
+  act(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener('popstate', () => resolve(), { once: true });
+        window.history.back();
+      })
+  );
 /** The label of the highlighted bar */
 const highlighted = () =>
   screen
@@ -159,8 +171,8 @@ describe('<TimelineView/>', () => {
     expect(events().scrollTop).toBe(YEAR_HEIGHT);
     await user.click(button('1836, 1 event'));
     expect(events().scrollTop).toBe(3 * YEAR_HEIGHT);
-    act(() => window.history.back());
-    await waitFor(() => expect(events().scrollTop).toBe(YEAR_HEIGHT));
+    await goBack();
+    expect(events().scrollTop).toBe(YEAR_HEIGHT);
     expect(highlighted()).toEqual(['1829, 1 event']);
   });
 

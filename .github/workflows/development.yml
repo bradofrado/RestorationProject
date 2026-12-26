@@ -68,3 +68,50 @@ jobs:
 
       - name: '🔍 lint code'
         run: npm run lint --if-present
+
+      - name: 'Generate route types'
+        run: npx next typegen
+
+      - name: '🔍 check types'
+        run: npm run typecheck
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15
+        ports:
+          - 55433:5432
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: restoration_test
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d restoration_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - name: '☁️ checkout repository'
+        uses: actions/checkout@v2
+
+      - name: '🔧 setup node'
+        uses: actions/setup-node@v2.1.5
+        with:
+          node-version: 26
+
+      - name: '🔧 install npm@latest'
+        run: npm i -g npm@latest
+
+      - name: '📦 install dependencies'
+        uses: bahmutov/npm-install@v1
+
+      - name: 'generate prisma types'
+        run: npx prisma generate
+
+      - name: '🔍 run integration tests'
+        run: npm run test:integration
+        env:
+          INTEGRATION_DB: external

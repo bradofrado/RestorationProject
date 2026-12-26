@@ -1,15 +1,24 @@
 /** @jest-environment node */
 import { Prisma } from '@prisma/client';
+import { findEssay, getEssayDraft } from '~/server/dao/essayDAO';
+import { type Db } from '~/server/db';
+import { type Actor } from '~/server/services/actor';
 import {
   createEssay,
-  findEssay,
-  getEssayDraft,
   publishEssay,
   saveEssayDraft,
   updateEssayDetails,
-} from '~/server/dao/essayDAO';
-import { type Db } from '~/server/db';
+} from '~/server/services/essays';
 import { type EssayDocumentBlock } from '~/utils/essay-document/schema';
+
+jest.mock('src/env.mjs', () => ({ env: { NODE_ENV: 'test' } }));
+
+const actor: Actor = {
+  userId: '1',
+  name: 'Name',
+  role: 'edit',
+  via: 'WEBSITE',
+};
 
 const createDocument = (text: string): EssayDocumentBlock[] => [
   {
@@ -67,7 +76,7 @@ describe('saveEssayDraft', () => {
     const { db, row } = createDb();
     const document = createDocument('New');
     expect(
-      await saveEssayDraft({ db, pageId: '1', revision: 3, document })
+      await saveEssayDraft({ actor, db, pageId: '1', revision: 3, document })
     ).toEqual({ revision: 4, isChanged: true });
     expect(row).toMatchObject({
       draft: stored('New'),
@@ -79,6 +88,7 @@ describe('saveEssayDraft', () => {
     const { db, row } = createDb();
     const save = (text: string) =>
       saveEssayDraft({
+        actor,
         db,
         pageId: '1',
         revision: 3,
@@ -96,6 +106,7 @@ describe('saveEssayDraft', () => {
   it('does not create a document for an unknown essay', async () => {
     await expect(
       saveEssayDraft({
+        actor,
         db: createDb().db,
         pageId: '2',
         revision: 0,
@@ -111,7 +122,7 @@ describe('getEssayDraft', () => {
     const get = () => getEssayDraft({ db, pageId: '1' });
     expect(await get()).toMatchObject({ revision: 3, isChanged: false });
     const document = createDocument('New');
-    await saveEssayDraft({ db, pageId: '1', revision: 3, document });
+    await saveEssayDraft({ actor, db, pageId: '1', revision: 3, document });
     expect(await get()).toMatchObject({ revision: 4, isChanged: true });
     expect(await getEssayDraft({ db, pageId: '2' })).toBeNull();
   });
@@ -121,8 +132,8 @@ describe('publishEssay', () => {
   it('shows the saved draft to readers', async () => {
     const { db, row } = createDb();
     const document = createDocument('New');
-    await saveEssayDraft({ db, pageId: '1', revision: 3, document });
-    await publishEssay({ db, pageId: '1', revision: 4 });
+    await saveEssayDraft({ actor, db, pageId: '1', revision: 3, document });
+    await publishEssay({ actor, db, pageId: '1', revision: 4 });
     expect(row).toMatchObject({
       published: stored('New'),
       revision: 4,
@@ -133,7 +144,7 @@ describe('publishEssay', () => {
   it('refuses when a newer draft was saved', async () => {
     const { db, row } = createDb();
     await expect(
-      publishEssay({ db, pageId: '1', revision: 2 })
+      publishEssay({ actor, db, pageId: '1', revision: 2 })
     ).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(row.page.isPublished).toBe(false);
   });
@@ -146,7 +157,7 @@ describe('publishEssay', () => {
     };
     row.draft = [{ ...createDocument('')[0], content: [link] }];
     await expect(
-      publishEssay({ db, pageId: '1', revision: 3 })
+      publishEssay({ actor, db, pageId: '1', revision: 3 })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     expect(row.published).toEqual(stored('Old'));
   });
@@ -170,11 +181,11 @@ describe('details of an essay', () => {
     const message = expect.stringContaining(
       'already has this address'
     ) as string;
-    await expect(createEssay({ db, details })).rejects.toMatchObject({
+    await expect(createEssay({ actor, db, details })).rejects.toMatchObject({
       message,
     });
     await expect(
-      updateEssayDetails({ db, pageId: '1', details })
+      updateEssayDetails({ actor, db, pageId: '1', details })
     ).rejects.toMatchObject({ message });
   });
 });

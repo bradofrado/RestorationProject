@@ -1,58 +1,5 @@
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-import { type TimelineDateType } from '@prisma/client';
 import { z } from 'zod';
 import { type UserRole, userRoleSchema } from './types/auth';
-
-dayjs.extend(utc);
-
-/**
- * Dates are stored at midnight in Utah (06:59:56Z), so they are always read in
- * UTC. Otherwise the day would depend on the visitor's time zone.
- */
-export const DateFormat = {
-  estimateMonth: (date: Date) => {
-    return `About ${dayjs.utc(date).format('MMMM YYYY')}`;
-  },
-  estimateYear: (date: Date) => {
-    return `About ${dayjs.utc(date).format('YYYY')}`;
-  },
-  fullText: (date: Date) => {
-    return dayjs.utc(date).format('MMMM D, YYYY');
-  },
-  fullTextRange: (date: Date, endDate?: Date | null) => {
-    const start = dayjs.utc(date);
-    const end = endDate ? dayjs.utc(endDate) : null;
-    if (!end || !end.isAfter(start, 'day')) {
-      return DateFormat.fullText(date);
-    }
-
-    if (!start.isSame(end, 'year')) {
-      return `${start.format('MMMM D, YYYY')} to ${end.format('MMMM D, YYYY')}`;
-    }
-
-    return start.isSame(end, 'month')
-      ? `${start.format('MMMM D')} to ${end.format('D, YYYY')}`
-      : `${start.format('MMMM D')} to ${end.format('MMMM D, YYYY')}`;
-  },
-  /** Formats an event's date as precisely as it is known */
-  event: ({ date, endDate, type }: DatedEvent) => {
-    switch (type) {
-      case 'ESTIMATE_MONTH':
-        return DateFormat.estimateMonth(date);
-      case 'ESTIMATE_YEAR':
-        return DateFormat.estimateYear(date);
-      default:
-        return DateFormat.fullTextRange(date, endDate);
-    }
-  },
-};
-
-interface DatedEvent {
-  date: Date;
-  endDate?: Date | null;
-  type: TimelineDateType;
-}
 
 export const groupBy = function <T extends Pick<T, K>, K extends keyof T>(
   arr: T[],

@@ -20,7 +20,8 @@
     "compose:reset": "docker compose -f devops/docker-compose.yml down -v && npm run compose",
     "db:seed": "pg_dump $DATABASE_URL | psql -h localhost -U postgres -d app",
     "essays:copy": "tsx --tsconfig scripts/tsconfig.json scripts/copy-essays.ts",
-    "essays:verify": "tsx --tsconfig scripts/tsconfig.json scripts/verify-essays.ts"
+    "essays:verify": "tsx --tsconfig scripts/tsconfig.json scripts/verify-essays.ts",
+    "test:integration": "vitest run --config vitest.integration.config.mts"
   },
   "dependencies": {
     "@blocknote/ariakit": "0.59.0",
@@ -95,7 +96,8 @@
     "prettier-plugin-tailwindcss": "^0.2.1",
     "tailwindcss": "^3.2.0",
     "tsx": "^4.23.16",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
   },
   "ct3aMetadata": {
     "initVersion": "7.8.0"

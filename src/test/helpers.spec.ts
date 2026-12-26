@@ -6,45 +6,10 @@ import {
 } from '~/utils/events';
 import { getEvents, getTopics } from '~/utils/get-events';
 import { countArchives, getSource, groupSources } from '~/utils/sources';
-import { DateFormat } from '~/utils/utils';
-import { createCategory, createItem, utah } from './fixtures';
+import { createCategory, createItem } from './fixtures';
 
 const JSP = 'https://www.josephsmithpapers.org/paper-summary';
 const HISTORY = `${JSP}/history-circa-summer-1832`;
-
-describe('DateFormat', () => {
-  const exact = (date: Date, endDate?: Date) =>
-    DateFormat.event({ date, endDate, type: 'EXACT' });
-
-  it('reads the day in UTC', () => {
-    expect(exact(utah(1825, 10, 18))).toBe('October 18, 1825');
-    expect(exact(new Date('1825-10-18T00:00:00Z'))).toBe('October 18, 1825');
-    expect(exact(new Date('1825-10-18T23:59:59Z'))).toBe('October 18, 1825');
-  });
-
-  it('shortens ranges', () => {
-    const start = utah(1819, 7, 1);
-    expect(exact(start, utah(1819, 7, 8))).toBe('July 1 to 8, 1819');
-    expect(exact(utah(1819, 6, 28), utah(1819, 7, 2))).toBe(
-      'June 28 to July 2, 1819'
-    );
-    expect(exact(utah(1819, 12, 30), utah(1820, 1, 2))).toBe(
-      'December 30, 1819 to January 2, 1820'
-    );
-    expect(exact(start, start)).toBe('July 1, 1819');
-    expect(exact(start, utah(1819, 6, 1))).toBe('July 1, 1819');
-  });
-
-  it('marks estimates', () => {
-    const date = utah(1825, 11, 1);
-    expect(DateFormat.event({ date, type: 'ESTIMATE_MONTH' })).toBe(
-      'About November 1825'
-    );
-    expect(DateFormat.event({ date, type: 'ESTIMATE_YEAR' })).toBe(
-      'About 1825'
-    );
-  });
-});
 
 describe('getSource', () => {
   it('looks up the title and archive', () => {
@@ -92,7 +57,7 @@ describe('getSource', () => {
 });
 
 describe('getEvents', () => {
-  const shared = createItem({ id: 1, date: utah(1830), text: 'Shared' });
+  const shared = createItem({ id: 1, date: '1830-01-01', text: 'Shared' });
   const categories = [
     createCategory({
       id: 1,
@@ -102,7 +67,7 @@ describe('getEvents', () => {
     createCategory({
       id: 2,
       name: 'Zion',
-      items: [shared, createItem({ id: 3, date: utah(1852) })],
+      items: [shared, createItem({ id: 3, date: '1852-01-01' })],
     }),
     createCategory({ id: 3, name: 'Empty' }),
   ];
@@ -131,9 +96,13 @@ describe('getEvents', () => {
     expect(getChartYears([])).toEqual([]);
   });
 
-  it('keeps an event at the end of the year in its year', () => {
-    const item = createItem({ date: new Date('1831-01-01T00:30:00Z') });
-    expect(getEvents([createCategory({ items: [item] })])[0]?.year).toBe(1831);
+  it('orders estimated dates by the day that is stored', () => {
+    const items = [
+      createItem({ id: 1, date: '1830-04', sortTime: Date.UTC(1830, 3, 20) }),
+      createItem({ id: 2, date: '1830-04-06' }),
+    ];
+    const events = getEvents([createCategory({ items })]);
+    expect(events.map(({ id }) => id)).toEqual([2, 1]);
   });
 });
 
@@ -176,8 +145,7 @@ describe('groupSources', () => {
         createItem({ id: 2, links: [{ link: `${HISTORY}/4` }] }),
         createItem({
           id: 3,
-          date: utah(1826),
-          type: 'ESTIMATE_YEAR',
+          date: '1826',
           links: [{ link: 'https://example.com/a' }],
         }),
       ],

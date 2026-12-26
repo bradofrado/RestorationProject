@@ -3,7 +3,7 @@ import { splitQuote } from '~/utils/components/event-page/display-list';
 import { RenderPage } from '~/utils/components/event-page/render-page';
 import { getEssay } from '~/utils/essay';
 import { type EventPage } from '~/utils/types/page';
-import { createCategory, createItem, createPage, utah } from './fixtures';
+import { createCategory, createItem, createPage } from './fixtures';
 import { render, screen, within } from './util';
 
 const cite = (link: string, note?: string) =>
@@ -17,13 +17,12 @@ const categories = [
     id: 7,
     items: [
       createItem({
-        date: utah(1822),
-        type: 'ESTIMATE_YEAR',
+        date: '1822',
         text: 'A seer stone',
         links: [{ link: B }],
       }),
       createItem({
-        date: utah(1825, 10, 18),
+        date: '1825-10-18',
         text: 'Hired',
         links: [{ link: A }, { link: C }],
       }),
@@ -35,7 +34,7 @@ const categories = [
       createItem({
         subcategory: 'Stone',
         text: '"His face in his hat - and more" - Emma Smith',
-        date: utah(1879, 10, 1),
+        date: '1879-10-01',
         links: [{ link: C }],
       }),
     ],
