@@ -5,6 +5,7 @@ import { RenderDocument } from '~/utils/components/event-page/render-document';
 import { RenderPage } from '~/utils/components/event-page/render-page';
 import { type Footnote, getEssay } from '~/utils/essay';
 import { toBlockData } from '~/utils/essay-document/block-data';
+import { fixLink } from '~/utils/essay-document/convert-blocks';
 import { type EssayNode, getDocumentEssay } from '~/utils/essay-document/essay';
 import {
   type EssayDocumentBlock,
@@ -71,7 +72,8 @@ const describe = (
   'header ids': essay.headerIds,
   contents: essay.contents.map(({ id, label }) => `${id}: ${label}`),
   footnotes: essay.footnotes.map(({ number, source }) =>
-    [number, source.title, source.link, source.note ?? ''].join(' | ')
+    // The copy repairs "&amp;" in links on purpose, so that is no difference
+    [number, source.title, fixLink(source.link), source.note ?? ''].join(' | ')
   ),
   events,
 });

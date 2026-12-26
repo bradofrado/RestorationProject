@@ -25,8 +25,11 @@ interface OldSettings {
   images?: unknown[];
 }
 
-/** Only undoes "&amp;". Full decoding turns "&section=" into "§ion=". */
-const fixLink = (link: string) => link.replaceAll('&amp;', '&');
+/**
+ * Only undoes "&amp;", which some links have several times over ("&amp;amp;").
+ * Full decoding turns "&section=" into "§ion=".
+ */
+export const fixLink = (link: string) => link.replace(/&(?:amp;)+/g, '&');
 
 const parseCitation = (raw: string): Inline | null => {
   // The same check that readers see, so other words in brackets stay as text
