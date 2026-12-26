@@ -12,6 +12,7 @@ import {
   queryByRole,
   queryByText,
   queryByTestId,
+  waitFor,
 } from '~/test/util';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import {
@@ -260,6 +261,8 @@ const selectDropdownItem = async ({
   );
   expect(dropdownItem).toBeInTheDocument();
   await user.click(dropdownItem);
+  // A click on the button does not open the menu again while it is closing
+  await waitFor(() => expect(dropdownItem).not.toBeInTheDocument());
 };
 
 const addAndDeleteItemToPage = async ({
