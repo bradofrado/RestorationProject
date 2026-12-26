@@ -20,6 +20,7 @@ import {
   SuggestionMenuController,
   useComponentsContext,
   useCreateBlockNote,
+  useEditorState,
 } from '@blocknote/react';
 import {
   BoxIcon,
@@ -45,6 +46,7 @@ import { type Footnote, getFootnotes } from '~/utils/essay';
 import { CategoryProvider } from '~/utils/services/TimelineService';
 import { type TimelineCategory } from '~/utils/types/timeline';
 import { AnnotationLinkProvider } from '../event-page/annotation-provider';
+import { BlockSettingsPopup } from './block-settings-popup';
 import { editorSchema, type EssayEditorInstance } from './editor-schema';
 import {
   createGetNumber,
@@ -177,7 +179,11 @@ const getBlockItems = (editor: EssayEditorInstance) =>
     aliases: [...aliases],
     group: 'Essay',
     icon: <Icon size={18} />,
-    onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type }),
+    onItemClick: () => {
+      const { id } = insertOrUpdateBlockForSlashMenu(editor, { type });
+      // Selects it, which shows its settings
+      editor.setTextCursorPosition(id);
+    },
   }));
 
 /** Markdown footnotes are the one part of markdown BlockNote does not know */
@@ -210,6 +216,25 @@ const FootnoteToolbarButton = ({ editor }: { editor: EssayEditorInstance }) => {
       icon={<SuperscriptIcon size={16} />}
       onClick={() => addFootnote(editor, openForm)}
     />
+  );
+};
+
+const TextToolbar = ({ editor }: { editor: EssayEditorInstance }) => {
+  const isBlockSelected = useEditorState({
+    editor,
+    selector: ({ editor }) => 'node' in editor.prosemirrorState.selection,
+  });
+  // BlockSettingsPopup is for those
+  if (isBlockSelected) return null;
+
+  return (
+    <FormattingToolbar>
+      <BlockTypeSelect key="type" />
+      <BasicTextStyleButton key="bold" basicTextStyle="bold" />
+      <BasicTextStyleButton key="italic" basicTextStyle="italic" />
+      <CreateLinkButton key="link" />
+      <FootnoteToolbarButton key="footnote" editor={editor} />
+    </FormattingToolbar>
   );
 };
 
@@ -247,18 +272,7 @@ const EssayEditor = ({
     [footnotes]
   );
 
-  const Toolbar = useCallback(
-    () => (
-      <FormattingToolbar>
-        <BlockTypeSelect key="type" />
-        <BasicTextStyleButton key="bold" basicTextStyle="bold" />
-        <BasicTextStyleButton key="italic" basicTextStyle="italic" />
-        <CreateLinkButton key="link" />
-        <FootnoteToolbarButton key="footnote" editor={editor} />
-      </FormattingToolbar>
-    ),
-    [editor]
-  );
+  const Toolbar = useCallback(() => <TextToolbar editor={editor} />, [editor]);
 
   const getSlashMenuItems = (query: string) =>
     Promise.resolve(
@@ -300,6 +314,7 @@ const EssayEditor = ({
             className={editorClass}
           >
             <FormattingToolbarController formattingToolbar={Toolbar} />
+            <BlockSettingsPopup />
             <SideMenuController sideMenu={EssaySideMenu} />
             <SuggestionMenuController
               triggerCharacter="/"
