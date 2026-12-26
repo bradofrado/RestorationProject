@@ -1,5 +1,5 @@
 import { createReactBlockSpec } from '@blocknote/react';
-import { type ReactNode, useState } from 'react';
+import { type PropsWithChildren, useState } from 'react';
 import { parseItemIds } from '~/utils/essay-document/schema';
 import {
   useGetCategories,
@@ -7,35 +7,40 @@ import {
 } from '~/utils/services/TimelineService';
 import Button from '../base/buttons/button';
 import { CheckboxInput } from '../base/input';
+import { Placeholder } from '../blocks/utils/placeholder';
 import { SelectTimelineItemsModal } from '../blocks/timeline/select-items-modal';
-import { BlockControls, ControlDropdown } from './block-controls';
+import { type BlockSettingsProps, ControlDropdown } from './block-controls';
 import { BlockPreview } from './block-preview';
 
-interface TopicSettings {
+interface TopicProps {
   categoryId: number;
   itemIds: string;
 }
 
-interface TopicControlsProps extends TopicSettings {
-  onChange: (settings: TopicSettings) => void;
-  children?: ReactNode;
-}
-
-const TopicControls = ({
-  categoryId,
-  itemIds,
-  onChange,
-  children,
-}: TopicControlsProps) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const { data: categories = [] } = useGetCategories();
+const useTopic = ({ categoryId, itemIds }: TopicProps) => {
   const { data: category } = useGetCategory(categoryId);
   const allIds = category?.items.map(({ id }) => id) ?? [];
   const selectedIds = parseItemIds(itemIds);
-  const count = allIds.filter((id) => selectedIds?.includes(id)).length;
+  const count = selectedIds
+    ? allIds.filter((id) => selectedIds.includes(id)).length
+    : allIds.length;
+  return { category, allIds, selectedIds, count };
+};
+
+export const TopicSettings = ({
+  props: { categoryId, itemIds },
+  onChange,
+  children,
+}: PropsWithChildren<BlockSettingsProps<TopicProps>>) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const { data: categories = [] } = useGetCategories();
+  const { category, allIds, selectedIds, count } = useTopic({
+    categoryId,
+    itemIds,
+  });
 
   return (
-    <BlockControls>
+    <>
       <ControlDropdown
         label="Topic"
         placeholder="Pick a topic"
@@ -56,7 +61,7 @@ const TopicControls = ({
               </span>
               <Button
                 mode="secondary"
-                onClick={() => onChange({ categoryId, itemIds: '' })}
+                onClick={() => onChange({ itemIds: '' })}
               >
                 Show all
               </Button>
@@ -76,11 +81,45 @@ const TopicControls = ({
         onClose={() => setIsOpen(false)}
         onConfirm={(ids) => {
           setIsOpen(false);
-          onChange({ categoryId, itemIds: JSON.stringify(ids) });
+          onChange({ itemIds: JSON.stringify(ids) });
         }}
       />
-    </BlockControls>
+    </>
   );
+};
+
+export const TopicListSettings = ({
+  props,
+  onChange,
+}: BlockSettingsProps<TopicProps & { group: boolean }>) => (
+  <TopicSettings props={props} onChange={onChange}>
+    <label className="flex items-center gap-2">
+      <CheckboxInput
+        value={props.group}
+        onChange={(group) => onChange({ group })}
+      />
+      Show as quote cards
+    </label>
+  </TopicSettings>
+);
+
+const TopicPreview = ({
+  name,
+  block,
+}: {
+  name: string;
+  block: Parameters<typeof BlockPreview>[0]['block'] & { props: TopicProps };
+}) => {
+  const { category, count } = useTopic(block.props);
+  if (!category) return <Placeholder>{name}: no topic yet</Placeholder>;
+  if (!count) {
+    return (
+      <Placeholder>
+        {name}: no events from {category.name}
+      </Placeholder>
+    );
+  }
+  return <BlockPreview block={block} />;
 };
 
 export const createTimelineSpec = createReactBlockSpec(
@@ -89,17 +128,7 @@ export const createTimelineSpec = createReactBlockSpec(
     content: 'none',
     propSchema: { categoryId: { default: 0 }, itemIds: { default: '' } },
   },
-  {
-    render: ({ block, editor }) => (
-      <div className="w-full">
-        <TopicControls
-          {...block.props}
-          onChange={(props) => editor.updateBlock(block, { props })}
-        />
-        <BlockPreview block={block} />
-      </div>
-    ),
-  }
+  { render: ({ block }) => <TopicPreview name="Timeline" block={block} /> }
 );
 
 export const createTopicListSpec = createReactBlockSpec(
@@ -112,26 +141,5 @@ export const createTopicListSpec = createReactBlockSpec(
       group: { default: false },
     },
   },
-  {
-    render: ({ block, editor }) => (
-      <div className="w-full">
-        <TopicControls
-          categoryId={block.props.categoryId}
-          itemIds={block.props.itemIds}
-          onChange={(props) => editor.updateBlock(block, { props })}
-        >
-          <label className="flex items-center gap-2">
-            <CheckboxInput
-              value={block.props.group}
-              onChange={(group) =>
-                editor.updateBlock(block, { props: { group } })
-              }
-            />
-            Show as quote cards
-          </label>
-        </TopicControls>
-        <BlockPreview block={block} />
-      </div>
-    ),
-  }
+  { render: ({ block }) => <TopicPreview name="Topic list" block={block} /> }
 );

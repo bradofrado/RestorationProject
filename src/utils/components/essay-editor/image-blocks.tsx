@@ -4,8 +4,13 @@ import { z } from 'zod';
 import { parseImages } from '~/utils/essay-document/schema';
 import { jsonParse } from '~/utils/utils';
 import Button from '../base/buttons/button';
+import Modal from '../base/modal';
 import { ImageUploadModal } from '../blocks/image/image-upload-modal';
-import { BlockControls, ControlInput, HeightInput } from './block-controls';
+import {
+  type BlockSettingsProps,
+  ControlInput,
+  HeightInput,
+} from './block-controls';
 import { BlockPreview } from './block-preview';
 
 interface PickImagesProps {
@@ -43,6 +48,34 @@ const PickImages = ({ label, multiple = false, onPick }: PickImagesProps) => {
   );
 };
 
+interface EssayImageProps {
+  url: string;
+  alt: string;
+  height: number;
+}
+
+export const EssayImageSettings = ({
+  props,
+  onChange,
+}: BlockSettingsProps<EssayImageProps>) => (
+  <>
+    <PickImages
+      label={props.url ? 'Change image' : 'Choose image'}
+      onPick={([url]) => url && onChange({ url })}
+    />
+    <HeightInput
+      height={props.height}
+      onChange={(height) => onChange({ height })}
+    />
+    <ControlInput
+      label="Description"
+      className="w-64"
+      value={props.alt}
+      onChange={(alt) => onChange({ alt })}
+    />
+  </>
+);
+
 export const createEssayImageSpec = createReactBlockSpec(
   {
     type: 'essayImage',
@@ -53,33 +86,7 @@ export const createEssayImageSpec = createReactBlockSpec(
       height: { default: 200 },
     },
   },
-  {
-    render: ({ block, editor }) => {
-      const update = (props: Partial<typeof block.props>) =>
-        editor.updateBlock(block, { props });
-      return (
-        <div className="w-full">
-          <BlockControls>
-            <PickImages
-              label={block.props.url ? 'Change image' : 'Choose image'}
-              onPick={([url]) => url && update({ url })}
-            />
-            <HeightInput
-              height={block.props.height}
-              onChange={(height) => update({ height })}
-            />
-            <ControlInput
-              label="Description"
-              className="w-64"
-              value={block.props.alt}
-              onChange={(alt) => update({ alt })}
-            />
-          </BlockControls>
-          <BlockPreview block={block} />
-        </div>
-      );
-    },
-  }
+  { render: ({ block }) => <BlockPreview block={block} /> }
 );
 
 type CarouselImage = ReturnType<typeof parseImages>[number];
@@ -139,38 +146,79 @@ const CarouselImages = ({
   );
 };
 
+const EditImages = ({
+  images,
+  onChange,
+}: {
+  images: CarouselImage[];
+  onChange: (images: CarouselImage[]) => void;
+}) => {
+  // Only while the window is open, so that closing it leaves the block alone
+  const [draft, setDraft] = useState<CarouselImage[]>();
+  const close = () => setDraft(undefined);
+  return (
+    <>
+      <Button
+        mode="secondary"
+        disabled={!images.length}
+        onClick={() => setDraft(images)}
+      >
+        Edit images ({images.length})
+      </Button>
+      {draft && (
+        <Modal
+          isOpen
+          size="lg"
+          header="Images in this carousel"
+          buttons={[
+            { label: 'Cancel', mode: 'secondary', handler: close },
+            {
+              label: 'Save',
+              mode: 'primary',
+              handler: () => {
+                close();
+                onChange(draft);
+              },
+            },
+          ]}
+        >
+          <CarouselImages images={draft} onChange={setDraft} />
+        </Modal>
+      )}
+    </>
+  );
+};
+
+export const CarouselSettings = ({
+  props,
+  onChange,
+}: BlockSettingsProps<{ images: string; height: number }>) => {
+  const images = parseImages(props.images);
+  const setImages = (next: CarouselImage[]) =>
+    onChange({ images: JSON.stringify(next) });
+  return (
+    <>
+      <PickImages
+        label="Add images"
+        multiple
+        onPick={(urls) =>
+          setImages([...images, ...urls.map((url) => ({ url, alt: '' }))])
+        }
+      />
+      <EditImages images={images} onChange={setImages} />
+      <HeightInput
+        height={props.height}
+        onChange={(height) => onChange({ height })}
+      />
+    </>
+  );
+};
+
 export const createCarouselSpec = createReactBlockSpec(
   {
     type: 'carousel',
     content: 'none',
     propSchema: { images: { default: '[]' }, height: { default: 200 } },
   },
-  {
-    render: ({ block, editor }) => {
-      const images = parseImages(block.props.images);
-      const setImages = (next: CarouselImage[]) =>
-        editor.updateBlock(block, { props: { images: JSON.stringify(next) } });
-      return (
-        <div className="w-full">
-          <BlockControls>
-            <PickImages
-              label="Add images"
-              multiple
-              onPick={(urls) =>
-                setImages([...images, ...urls.map((url) => ({ url, alt: '' }))])
-              }
-            />
-            <HeightInput
-              height={block.props.height}
-              onChange={(height) =>
-                editor.updateBlock(block, { props: { height } })
-              }
-            />
-            <CarouselImages images={images} onChange={setImages} />
-          </BlockControls>
-          <BlockPreview block={block} />
-        </div>
-      );
-    },
-  }
+  { render: ({ block }) => <BlockPreview block={block} /> }
 );

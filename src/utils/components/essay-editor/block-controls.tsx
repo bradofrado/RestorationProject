@@ -1,13 +1,11 @@
-import { useId, useState, type PropsWithChildren } from 'react';
+import { useId, useState } from 'react';
 import Dropdown from '../base/dropdown';
 import { type DropdownItem } from '../base/dropdown';
 
-/** The settings above a block, which readers do not see */
-export const BlockControls = ({ children }: PropsWithChildren) => (
-  <div className="mb-3 flex w-full flex-wrap items-center gap-2 rounded-md bg-tint p-2 font-sans text-sm leading-normal">
-    {children}
-  </div>
-);
+export interface BlockSettingsProps<Props> {
+  props: Props;
+  onChange: (props: Partial<Props>) => void;
+}
 
 interface ControlDropdownProps<T> {
   label: string;
@@ -30,7 +28,7 @@ export const ControlDropdown = <T extends string | number>({
       items={items}
       initialValue={value}
       onChange={({ id }) => id !== value && onChange(id)}
-      // Opens outside the editor, so the editor does not get its key presses
+      // Opens outside the popup, which would cut it off
       anchor="bottom start"
     >
       {placeholder}

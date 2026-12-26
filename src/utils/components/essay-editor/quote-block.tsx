@@ -8,14 +8,12 @@ import { CheckboxInput } from '../base/input';
 import Modal from '../base/modal';
 import { AnnotationList } from '../edit/annotation-list';
 import { QuoteCard } from '../event-page/display-list';
-import { BlockControls, ControlInput } from './block-controls';
+import { type BlockSettingsProps, ControlInput } from './block-controls';
 
 const QuoteLinks = ({
-  id,
   links,
   onChange,
 }: {
-  id: string;
   links: Annotation[];
   onChange: (links: Annotation[]) => void;
 }) => {
@@ -57,7 +55,7 @@ const QuoteLinks = ({
           ]}
         >
           <AnnotationList
-            id={`links-${id}`}
+            id="quote-links"
             links={draft}
             onAdd={() => setDraft([...draft, { link: '' }])}
             onReorder={setDraft}
@@ -78,6 +76,37 @@ const QuoteLinks = ({
   );
 };
 
+interface QuoteProps {
+  reference: string;
+  links: string;
+  isVerse: boolean;
+}
+
+export const QuoteSettings = ({
+  props,
+  onChange,
+}: BlockSettingsProps<QuoteProps>) => (
+  <>
+    <ControlInput
+      label="Reference"
+      className="w-56"
+      value={props.reference}
+      onChange={(reference) => onChange({ reference })}
+    />
+    <QuoteLinks
+      links={parseLinks(props.links)}
+      onChange={(links) => onChange({ links: JSON.stringify(links) })}
+    />
+    <label className="flex items-center gap-2">
+      <CheckboxInput
+        value={props.isVerse}
+        onChange={(isVerse) => onChange({ isVerse })}
+      />
+      Start a new line at each verse number
+    </label>
+  </>
+);
+
 export const createSourceQuoteSpec = createReactBlockSpec(
   {
     type: 'sourceQuote',
@@ -89,38 +118,8 @@ export const createSourceQuoteSpec = createReactBlockSpec(
     },
   },
   {
-    render: ({ block, editor, contentRef }) => (
+    render: ({ block, contentRef }) => (
       <div className="w-full">
-        <div contentEditable={false}>
-          <BlockControls>
-            <ControlInput
-              label="Reference"
-              className="w-56"
-              value={block.props.reference}
-              onChange={(reference) =>
-                editor.updateBlock(block, { props: { reference } })
-              }
-            />
-            <QuoteLinks
-              id={block.id}
-              links={parseLinks(block.props.links)}
-              onChange={(links) =>
-                editor.updateBlock(block, {
-                  props: { links: JSON.stringify(links) },
-                })
-              }
-            />
-            <label className="flex items-center gap-2">
-              <CheckboxInput
-                value={block.props.isVerse}
-                onChange={(isVerse) =>
-                  editor.updateBlock(block, { props: { isVerse } })
-                }
-              />
-              Start a new line at each verse number
-            </label>
-          </BlockControls>
-        </div>
         <QuoteCard
           source={block.props.reference}
           links={parseLinks(block.props.links)}
