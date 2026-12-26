@@ -21,9 +21,21 @@ import {
   useComponentsContext,
   useCreateBlockNote,
 } from '@blocknote/react';
-import { ClockIcon, SuperscriptIcon } from 'lucide-react';
+import {
+  BoxIcon,
+  ClockIcon,
+  ImageIcon,
+  ImagesIcon,
+  ListIcon,
+  QuoteIcon,
+  SuperscriptIcon,
+} from 'lucide-react';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { getDocumentCitations } from '~/utils/essay-document/citations';
+import {
+  extractFootnotes,
+  insertFootnotes,
+} from '~/utils/essay-document/markdown-footnotes';
 import {
   essayDocumentSchema,
   isWebLink,
@@ -60,6 +72,14 @@ const editorClass = [
   '[&_[data-content-type=heading]:not([data-level])]:!text-[32px]',
   '[&_[data-level="1"]]:!text-[32px] [&_[data-level="2"]]:!text-[32px]',
   '[&_[data-level="3"]]:!text-2xl',
+  // The hint for an empty block goes beside a quote's card, so draw it inside
+  '[&_[data-content-type=sourceQuote]]:after:!content-none',
+  '[&_.bn-has-placeholder_[data-quote-text]]:before:pointer-events-none',
+  '[&_.bn-has-placeholder_[data-quote-text]]:before:float-left',
+  '[&_.bn-has-placeholder_[data-quote-text]]:before:h-0',
+  '[&_.bn-has-placeholder_[data-quote-text]]:before:italic',
+  '[&_.bn-has-placeholder_[data-quote-text]]:before:text-grey',
+  "[&_.bn-has-placeholder_[data-quote-text]]:before:content-['Type_the_quote']",
 ].join(' ');
 
 const readDocument = (editor: EssayEditorInstance) =>
@@ -105,6 +125,79 @@ const addFootnote = (
   });
 };
 
+const getBlockItems = (editor: EssayEditorInstance) =>
+  (
+    [
+      {
+        type: 'sourceQuote',
+        title: 'Quote',
+        subtext: 'With its reference and sources',
+        aliases: ['blockquote', 'scripture', 'verse'],
+        Icon: QuoteIcon,
+      },
+      {
+        type: 'timeline',
+        title: 'Timeline',
+        subtext: 'Events from a topic',
+        aliases: ['events', 'dates'],
+        Icon: ClockIcon,
+      },
+      {
+        type: 'topicList',
+        title: 'Topic list',
+        subtext: 'Events from a topic, as a list or quote cards',
+        aliases: ['events', 'quotes', 'cards'],
+        Icon: ListIcon,
+      },
+      {
+        type: 'essayImage',
+        title: 'Image',
+        subtext: 'One picture',
+        aliases: ['picture', 'photo'],
+        Icon: ImageIcon,
+      },
+      {
+        type: 'carousel',
+        title: 'Carousel',
+        subtext: 'Several pictures',
+        aliases: ['images', 'pictures', 'slideshow'],
+        Icon: ImagesIcon,
+      },
+      {
+        type: 'custom',
+        title: 'Custom',
+        subtext: 'Such as the names heatmap',
+        aliases: ['component', 'heatmap'],
+        Icon: BoxIcon,
+      },
+    ] as const
+  ).map(({ type, title, subtext, aliases, Icon }) => ({
+    title,
+    subtext,
+    aliases: [...aliases],
+    group: 'Essay',
+    icon: <Icon size={18} />,
+    onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type }),
+  }));
+
+/** Markdown footnotes are the one part of markdown BlockNote does not know */
+const pasteFootnotes = (event: ClipboardEvent, editor: EssayEditorInstance) => {
+  const data = event.clipboardData;
+  // Text copied from an essay already has its footnotes
+  if (!data || data.types.includes('blocknote/html')) return false;
+  const pasted = extractFootnotes(
+    data.getData('text/markdown') || data.getData('text/plain')
+  );
+  if (!pasted) return false;
+
+  const blocks = editor.tryParseMarkdownToBlocks(pasted.markdown);
+  editor.pasteHTML(
+    editor.blocksToFullHTML(insertFootnotes(blocks, pasted.footnotes)),
+    true
+  );
+  return true;
+};
+
 const FootnoteToolbarButton = ({ editor }: { editor: EssayEditorInstance }) => {
   const { openForm } = useContext(FootnoteContext);
   const Components = useComponentsContext();
@@ -144,6 +237,9 @@ const EssayEditor = ({
     // BlockNote needs at least one block
     initialContent: initialDocument.length ? initialDocument : undefined,
     links: { isValidLink: isWebLink },
+    pasteHandler: ({ event, editor, defaultPasteHandler }) =>
+      pasteFootnotes(event, editor as EssayEditorInstance) ||
+      defaultPasteHandler(),
   });
 
   const footnoteContext = useMemo(
@@ -180,15 +276,7 @@ const EssayEditor = ({
             icon: <SuperscriptIcon size={18} />,
             onItemClick: () => addFootnote(editor, setForm),
           },
-          {
-            title: 'Timeline',
-            subtext: 'Events from a topic',
-            aliases: ['events', 'dates'],
-            group: 'Essay',
-            icon: <ClockIcon size={18} />,
-            onItemClick: () =>
-              insertOrUpdateBlockForSlashMenu(editor, { type: 'timeline' }),
-          },
+          ...getBlockItems(editor),
         ],
         query
       )

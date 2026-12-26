@@ -150,7 +150,7 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
   return (
     <>
       <h1 className="font-serif text-3xl">{draft.page.title}</h1>
-      <div className="sticky top-0 z-20 my-3 border-b border-rule bg-white py-2 text-sm">
+      <div className="sticky top-0 z-[5] my-3 border-b border-rule bg-white py-2 text-sm">
         <Status
           status={status}
           onRetry={() => void autosave.flush()}

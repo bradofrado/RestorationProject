@@ -6,14 +6,10 @@ import {
   defaultStyleSpecs,
 } from '@blocknote/core';
 import { footnoteSpec } from './footnote';
-import {
-  createCarouselSpec,
-  createCustomSpec,
-  createEssayImageSpec,
-  createSourceQuoteSpec,
-  createTopicListSpec,
-} from './preview-blocks';
-import { createTimelineSpec } from './timeline-block';
+import { createCustomSpec } from './custom-block';
+import { createCarouselSpec, createEssayImageSpec } from './image-blocks';
+import { createSourceQuoteSpec } from './quote-block';
+import { createTimelineSpec, createTopicListSpec } from './topic-blocks';
 
 /** Everything an essay can contain. Keep this in step with essayDraftSchema. */
 export const editorSchema = BlockNoteSchema.create({

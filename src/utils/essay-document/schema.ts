@@ -115,14 +115,18 @@ export const isWebLink = (link: string) => {
 /** The links that readers could open which do not start with http or https */
 export const findBadLinks = (blocks: EssayDocumentBlock[]) =>
   flattenBlocks(blocks)
-    .flatMap((block) => ('content' in block ? block.content : []))
-    .flatMap((item) =>
-      item.type === 'footnote'
-        ? item.props.link
-        : item.type === 'link'
-        ? item.href
-        : []
-    )
+    .flatMap((block) => [
+      ...('content' in block ? block.content : []).flatMap((item) =>
+        item.type === 'footnote'
+          ? item.props.link
+          : item.type === 'link'
+          ? item.href
+          : []
+      ),
+      ...(block.type === 'sourceQuote'
+        ? parseLinks(block.props.links).map(({ link }) => link)
+        : []),
+    ])
     .filter((link) => !isWebLink(link));
 
 const MAX_DOCUMENT_LENGTH = 1_000_000;

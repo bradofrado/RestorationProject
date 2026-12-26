@@ -1,12 +1,14 @@
 import { createReactBlockSpec } from '@blocknote/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { parseItemIds } from '~/utils/essay-document/schema';
 import {
   useGetCategories,
   useGetCategory,
 } from '~/utils/services/TimelineService';
 import Button from '../base/buttons/button';
+import { CheckboxInput } from '../base/input';
 import { SelectTimelineItemsModal } from '../blocks/timeline/select-items-modal';
+import { BlockControls, ControlDropdown } from './block-controls';
 import { BlockPreview } from './block-preview';
 
 interface TopicSettings {
@@ -16,12 +18,14 @@ interface TopicSettings {
 
 interface TopicControlsProps extends TopicSettings {
   onChange: (settings: TopicSettings) => void;
+  children?: ReactNode;
 }
 
 const TopicControls = ({
   categoryId,
   itemIds,
   onChange,
+  children,
 }: TopicControlsProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const { data: categories = [] } = useGetCategories();
@@ -31,23 +35,15 @@ const TopicControls = ({
   const count = allIds.filter((id) => selectedIds?.includes(id)).length;
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-tint p-2 font-sans text-sm">
-      <select
-        aria-label="Topic"
-        className="rounded-md border border-gray-300 py-1 pl-2 pr-8 text-sm"
+    <BlockControls>
+      <ControlDropdown
+        label="Topic"
+        placeholder="Pick a topic"
         value={categoryId}
-        onChange={(e) =>
-          // The chosen events belong to the old topic
-          onChange({ categoryId: Number(e.target.value), itemIds: '' })
-        }
-      >
-        {!category && <option value={categoryId}>Pick a topic</option>}
-        {categories.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
+        items={categories.map(({ id, name }) => ({ id, name }))}
+        // The chosen events belong to the old topic
+        onChange={(id) => onChange({ categoryId: id, itemIds: '' })}
+      />
       {category && (
         <>
           <Button mode="secondary" onClick={() => setIsOpen(true)}>
@@ -68,6 +64,7 @@ const TopicControls = ({
           ) : (
             <span>All events, including ones added later</span>
           )}
+          {children}
         </>
       )}
       <SelectTimelineItemsModal
@@ -82,7 +79,7 @@ const TopicControls = ({
           onChange({ categoryId, itemIds: JSON.stringify(ids) });
         }}
       />
-    </div>
+    </BlockControls>
   );
 };
 
@@ -99,6 +96,40 @@ export const createTimelineSpec = createReactBlockSpec(
           {...block.props}
           onChange={(props) => editor.updateBlock(block, { props })}
         />
+        <BlockPreview block={block} />
+      </div>
+    ),
+  }
+);
+
+export const createTopicListSpec = createReactBlockSpec(
+  {
+    type: 'topicList',
+    content: 'none',
+    propSchema: {
+      categoryId: { default: 0 },
+      itemIds: { default: '' },
+      group: { default: false },
+    },
+  },
+  {
+    render: ({ block, editor }) => (
+      <div className="w-full">
+        <TopicControls
+          categoryId={block.props.categoryId}
+          itemIds={block.props.itemIds}
+          onChange={(props) => editor.updateBlock(block, { props })}
+        >
+          <label className="flex items-center gap-2">
+            <CheckboxInput
+              value={block.props.group}
+              onChange={(group) =>
+                editor.updateBlock(block, { props: { group } })
+              }
+            />
+            Show as quote cards
+          </label>
+        </TopicControls>
         <BlockPreview block={block} />
       </div>
     ),
