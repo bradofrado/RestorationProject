@@ -40,7 +40,7 @@ The site owner chose these. Do not reopen them.
 
 These are the designer's defaults. They are easy to change if the owner objects:
 
-- "Sign in" moves from the header to the footer. It becomes "Profile" when someone is signed in.
+- "Sign in" is a button at the end of the header menu, not in the footer as in the mockups (the owner asked for this). It becomes "Profile" when someone is signed in.
 - The band at the top of an essay shows the page's `description`.
 - The horizontal, zoomable timeline is removed, not kept as an option.
 
@@ -83,11 +83,11 @@ Use `font-variant-numeric: tabular-nums` for counts. Corners are square, and the
 
 ## 4. Shared pieces
 
-**Header.** Site name on the left (links to `/`), then Timeline, Essays and Sources. White with a `rule` bottom border, except on the home page, where it sits on the ink band with white text. The current section has a 2px red underline and `aria-current="page"`. On phones the menu wraps below the site name. There is no hamburger menu.
+**Header.** Site name on the left (links to `/`), then Timeline, Essays, Sources and the Sign in or Profile button. White with a `rule` bottom border, except on the home page, where it sits on the ink band with white text. The current section has a 2px red underline and `aria-current="page"`. On phones the menu wraps below the site name. There is no hamburger menu.
 
 `src/app/page.tsx` is outside the `(layout)` group, so the home page gets no header today. Give it the dark version.
 
-**Footer.** Ink band with the site name, "A timeline and essays built from primary accounts, for individual study.", and the Sign in or Profile link.
+**Footer.** Ink band with the site name and "A timeline and essays built from primary accounts, for individual study."
 
 **Root layout.** Add `lang="en"` to `<html>`, and give each page its own `<title>`.
 
