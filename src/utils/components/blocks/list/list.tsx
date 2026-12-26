@@ -7,13 +7,14 @@ import { type DataComponent } from '../utils/types';
 import { useGetCategory } from '~/utils/services/TimelineService';
 import { useParseSettings } from '../utils/parse-settings';
 import { type FC } from 'react';
-import { setStyleFromSettings } from '~/utils/utils';
+import { selectItems } from '~/utils/timeline-items';
+import { useBlockStyle } from '../utils/use-block-style';
 import { Placeholder } from '../utils/placeholder';
 import {
-  DataGroupbyList,
   DisplayList,
   DisplayListItem,
-  RestorationQuote,
+  QuoteGroups,
+  TimelineListItem,
 } from '../../event-page/display-list';
 
 interface DataListProps extends DataComponent, ContentEditableBlur {}
@@ -30,7 +31,7 @@ export const ListBlock: FC<DataListProps> = ({ data, ...rest }) => {
     items: [],
   });
 
-  const style = setStyleFromSettings(settings);
+  const style = useBlockStyle(settings);
 
   if (data.content == 'custom' && !settings.items.length) {
     return (
@@ -56,9 +57,7 @@ export const ListBlock: FC<DataListProps> = ({ data, ...rest }) => {
     return <></>;
   }
 
-  const items = query.data.items.filter((item) =>
-    settings.timelineItemIds ? settings.timelineItemIds.includes(item.id) : true
-  );
+  const items = selectItems(query.data.items, settings.timelineItemIds);
 
   if (items.length === 0) {
     return (
@@ -71,19 +70,14 @@ export const ListBlock: FC<DataListProps> = ({ data, ...rest }) => {
   if (settings.group) {
     return (
       <div style={style}>
-        <DataGroupbyList
-          items={items}
-          ListComponent={RestorationQuote}
-          groupByKey="subcategory"
-          {...rest}
-        />
+        <QuoteGroups items={items} />
       </div>
     );
   }
 
   return (
     <div style={style}>
-      <DisplayList items={items} ListComponent={RestorationQuote} {...rest} />
+      <DisplayList items={items} ListComponent={TimelineListItem} {...rest} />
     </div>
   );
 };

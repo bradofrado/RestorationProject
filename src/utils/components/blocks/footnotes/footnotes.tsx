@@ -4,7 +4,9 @@ import { type FC } from 'react';
 import { type DataComponent } from '../utils/types';
 import { useAnnotationLink } from '../../event-page/annotation-provider';
 import Header, { HeaderLevelsSchema } from '../../base/header';
-import { jsonParse, setStyleFromSettings } from '~/utils/utils';
+import { jsonParse } from '~/utils/utils';
+import { useBlockStyle } from '../utils/use-block-style';
+import { FootnoteList } from '../../event-page/footnotes';
 import { useParseSettings } from '../utils/parse-settings';
 import { SettingsComponentSettingsSchema } from '../utils/settings-component';
 import z from 'zod';
@@ -16,7 +18,7 @@ export const footnotesSettingsSchema = SettingsComponentSettingsSchema.extend({
 });
 
 export const FootnotesBlock: FC<DataComponent> = ({ data }) => {
-  const { annotationLinksRef } = useAnnotationLink();
+  const { annotationLinksRef, footnotes } = useAnnotationLink();
   const annotationLinks = Object.entries(
     annotationLinksRef.current || {}
   ).reduce<Annotation[]>((prev, [link, number]) => {
@@ -29,8 +31,20 @@ export const FootnotesBlock: FC<DataComponent> = ({ data }) => {
     title: 'Footnotes',
     headerLevel: 2,
   });
+  const style = useBlockStyle(settings);
+
+  if (footnotes) {
+    return (
+      <FootnoteList
+        title={settings.title || 'Footnotes'}
+        footnotes={footnotes}
+        style={style}
+      />
+    );
+  }
+
   return (
-    <div style={setStyleFromSettings(settings)}>
+    <div style={style}>
       <Header level={settings.headerLevel}>{settings.title}</Header>
       <ol className="list-decimal">
         {annotationLinks.map(({ link, note }) => (

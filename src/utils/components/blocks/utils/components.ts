@@ -17,7 +17,7 @@ import { EditableQuoteBlock } from '../quote/editable-quote';
 import { QuoteBlock } from '../quote/quote';
 import { EditableTimelineBlock } from '../timeline/editable-timeline';
 import { TimelineBlock } from '../timeline/timeline';
-import { Component } from './types';
+import { type Component } from './types';
 
 function createComponents<
   T extends readonly Component[] & Array<{ label: V }>,

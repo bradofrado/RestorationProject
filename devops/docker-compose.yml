@@ -1,7 +1,10 @@
+# Local Postgres for development. `npm run compose` starts it, applies the
+# Prisma migrations and, if the database is empty, loads prisma/seed.sql.
+name: restoration-project
+
 volumes:
   db:
-version: '3'
-name: restoration-project
+
 services:
   db:
     container_name: restoration-project-db
@@ -15,3 +18,37 @@ services:
       POSTGRES_DB: app
     volumes:
       - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, so it waits for the first-run setup to finish
+      test:
+        ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'app']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    # Keep the Prisma version in step with package-lock.json
+    image: node:20
+    working_dir: /app
+    command: ['npx', '--yes', 'prisma@6.15.0', 'migrate', 'deploy']
+    environment:
+      DATABASE_URL: postgresql://postgres:password@db:5432/app
+    volumes:
+      - ../prisma:/app/prisma:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  seed:
+    image: postgres:15
+    command: ['psql', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '/seed.sql']
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: password
+      PGDATABASE: app
+    volumes:
+      - ../prisma/seed.sql:/seed.sql:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

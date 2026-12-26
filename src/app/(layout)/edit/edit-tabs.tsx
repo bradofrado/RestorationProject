@@ -18,7 +18,7 @@ export const EditTabs: FC<{ tab: 'page' | 'timeline' }> = ({ tab }) => {
     },
   ];
   return (
-    <div className="mx-auto mb-10 w-full max-w-4xl px-4 sm:px-24">
+    <div className="mx-auto mb-10 w-full max-w-4xl px-4 pt-6 sm:px-24">
       <Link
         href="/timeline"
         className="text-xs font-bold uppercase italic text-gray-600 no-underline hover:text-gray-800"

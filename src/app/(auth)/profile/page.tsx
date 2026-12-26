@@ -1,3 +1,4 @@
+import { type Metadata } from 'next';
 import Button from '~/utils/components/base/buttons/button';
 import Header from '~/utils/components/base/header';
 import { Hyperlink } from '~/utils/components/base/hyperlink';
@@ -6,6 +7,8 @@ import { ProfileIcon } from '~/utils/components/icons/icons';
 import { requireAuth } from '~/utils/components/page/protected-routes-hoc';
 import { isNotRole } from '~/utils/utils';
 import { LogoutButton } from './logout-button';
+
+export const metadata: Metadata = { title: 'Profile' };
 
 const Profile_page = requireAuth(({ session }) => {
   const isNotEdit = isNotRole('edit');

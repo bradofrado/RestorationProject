@@ -1,28 +1,22 @@
-import { type NextPage } from 'next';
-import Link from 'next/link';
+import { type Metadata, type NextPage } from 'next';
 import { getPages } from '~/server/dao/pageDAO';
 import { prisma } from '~/server/db';
-import Header from '~/utils/components/base/header';
-import { getPageUrl } from '~/utils/get-page-url';
+import { Band, PageTitle } from '~/utils/components/public/band';
+import { EssayList } from '~/utils/components/public/essay-list';
+
+export const metadata: Metadata = { title: 'Essays' };
 
 const EssaysPage: NextPage = async () => {
   const pages = await getPages({ db: prisma, isPublished: true });
   return (
-    <div className="mx-auto mt-5 max-w-xl">
-      <Header level={1}>Essays</Header>
-      <div className="mt-4 flex flex-col gap-4">
-        {pages.map((page) => (
-          <Link
-            href={getPageUrl(page.url)}
-            className="rounded-lg border bg-white p-4 hover:shadow-lg"
-            key={page.id}
-          >
-            <Header level={2}>{page.title}</Header>
-            <p className="text-gray-500">{page.description}</p>
-          </Link>
-        ))}
-      </div>
-    </div>
+    <>
+      <Band className="bg-ink py-14 text-white">
+        <PageTitle>Essays</PageTitle>
+      </Band>
+      <Band className="pb-[88px] pt-5">
+        <EssayList pages={pages} />
+      </Band>
+    </>
   );
 };
 

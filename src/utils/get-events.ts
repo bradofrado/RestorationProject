@@ -1,0 +1,57 @@
+import { hasTopic, type PublicEvent, type TopicCount } from './events';
+import { getSource } from './sources';
+import { type TimelineCategory } from './types/timeline';
+import { DateFormat } from './utils';
+
+const getTopicName = (name: string) =>
+  name === 'D&C/Revelations' ? 'Revelations' : name;
+
+/**
+ * Lists the dated events in order. An event in several topics shows up in each
+ * of their categories, but only once here.
+ */
+export const getEvents = (categories: TimelineCategory[]): PublicEvent[] => {
+  const events = new Map<number, PublicEvent & { time: number }>();
+
+  for (const category of categories) {
+    const topic = { id: category.id, name: getTopicName(category.name) };
+    for (const { id, date, endDate, type, text, links } of category.items) {
+      if (!date) continue;
+
+      const event = events.get(id);
+      if (event) {
+        event.topics.push(topic);
+        continue;
+      }
+
+      events.set(id, {
+        id,
+        time: date.getTime(),
+        year: date.getUTCFullYear(),
+        date: DateFormat.event({ date, endDate, type }),
+        text,
+        topics: [topic],
+        sources: links.map(getSource),
+      });
+    }
+  }
+
+  return Array.from(events.values())
+    .sort((a, b) => a.time - b.time || a.id - b.id)
+    .map(({ time: _, ...event }) => event);
+};
+
+/** Topics that have events, the one with the most first */
+export const getTopics = (
+  categories: TimelineCategory[],
+  events: PublicEvent[]
+): TopicCount[] =>
+  categories
+    .map(({ id, name, pageId }) => ({
+      id,
+      name: getTopicName(name),
+      pageId,
+      count: events.filter((event) => hasTopic(event, id)).length,
+    }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'en'));

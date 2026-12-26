@@ -1,13 +1,13 @@
 import React from 'react';
-import { Navbar } from '~/utils/components/page/navbar';
+import { SiteFooter } from './site-footer';
+import { SiteHeader } from './site-header';
 
 export const Layout = ({ children }: React.PropsWithChildren) => {
   return (
-    <>
-      <div className="container mx-auto flex h-full flex-1 flex-col px-4">
-        <Navbar />
-        {children}
-      </div>
-    </>
+    <div className="flex min-h-screen flex-col">
+      <SiteHeader />
+      <main className="flex-1">{children}</main>
+      <SiteFooter />
+    </div>
   );
 };

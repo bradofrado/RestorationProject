@@ -1,53 +1,46 @@
-import { DateFormat, groupBy } from '~/utils/utils';
-import { Annotation } from '../Timeline/annotation';
+import { DateFormat } from '~/utils/utils';
+import { groupBySubcategory } from '~/utils/timeline-items';
+import { Citations } from '../Timeline/citations';
 import { type RestorationTimelineItem } from '~/utils/types/timeline';
 import {
   type ContentEditable,
   type ContentEditableBlur,
 } from '../blocks/utils/types';
 import React, { type CSSProperties, type ReactNode } from 'react';
-import { useAnnotationLink } from './annotation-provider';
-import { type PolymorphicComponentProps } from '~/utils/types/polymorphic';
 import { AnnotationComponentProvider } from '../blocks/annotation/annotation-component-provider';
 import { AnnotationMarkdown } from '../blocks/annotation/annotation-markdown';
 import { type Annotation as AnnotationType } from '~/utils/types/annotation';
 
-type DataGroupbyListProps<T extends ListItem> = {
-  className?: string;
-  groupByKey: keyof T;
-} & DisplayListComponentPassthrough<T>;
-export const DataGroupbyList = <T extends ListItem>({
-  className,
-  groupByKey,
-  items,
-  ...rest
-}: DataGroupbyListProps<T>) => {
-  return (
-    <div className={className || ''}>
-      <ul>
-        {Object.entries<T[]>(groupBy(items, groupByKey)).map(
-          ([title, items], i) => (
-            <DisplayGroup items={items} title={title} key={i} {...rest} />
-          )
-        )}
-      </ul>
-    </div>
-  );
-};
+interface QuoteGroupsProps {
+  items: RestorationTimelineItem[];
+}
 
-type DisplayGroup<T extends ListItem> = {
-  title: string;
-} & DisplayListComponentPassthrough<T>;
-
-const DisplayGroup = <T extends ListItem>(props: DisplayGroup<T>) => {
-  const { title, ...rest } = props;
+/** Cards of quotes, under the subcategory that they belong to */
+export const QuoteGroups = ({ items }: QuoteGroupsProps) => {
   return (
-    <>
-      <li>
-        <h3 className="text-xl">{title}</h3>
-        <DisplayList {...rest} />
-      </li>
-    </>
+    <ul className="flex flex-wrap gap-5">
+      {groupBySubcategory(items).map(({ title, items }, i) => (
+        <li
+          key={i}
+          className={`flex flex-col gap-3 ${
+            // Groups of one quote can share a row
+            items.length > 1 ? 'flex-[1_1_100%]' : 'flex-[1_1_min(280px,100%)]'
+          }`}
+        >
+          {title && <h3 className="font-sans font-semibold">{title}</h3>}
+          <ul className="flex flex-1 flex-wrap gap-5">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="flex min-w-0 flex-[1_1_min(280px,100%)]"
+              >
+                <TimelineQuoteCard item={item} />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
   );
 };
 
@@ -61,7 +54,7 @@ export const DisplayList = <T extends ListItem>({
 }: DisplayListProps<T>) => {
   return (
     <>
-      <ul className="list-disc px-10 py-2">
+      <ul className="list-disc space-y-2 py-2 pl-6 sm:px-10">
         {items.map((item, i) => {
           if (contentEditable === true || contentEditable === 'true') {
             return (
@@ -118,54 +111,72 @@ export const DisplayListItem: DisplayListItemComponent<{ text: string }> =
     );
   };
 
-interface QuoteItem {
-  text: string;
-  subText: ReactNode;
+interface QuoteCardProps {
+  /** Who said it, and when */
+  source?: ReactNode;
   links: AnnotationType[];
+  style?: CSSProperties;
+  children: ReactNode;
 }
 
-export const Quote = <C extends React.ElementType>({
-  item,
-  as,
-  ...rest
-}: PolymorphicComponentProps<C, { item: QuoteItem }>) => {
-  const { annotate } = useAnnotationLink();
-  const Component = as || 'li';
+export const QuoteCard = ({
+  source,
+  links,
+  style,
+  children,
+}: QuoteCardProps) => (
+  <figure
+    className="flex min-w-0 flex-1 flex-col gap-4 bg-tint p-7"
+    style={style}
+  >
+    <blockquote className="font-serif text-lg leading-[1.6] [overflow-wrap:anywhere]">
+      {children}
+      <Citations links={links} />
+    </blockquote>
+    {source && (
+      <figcaption className="font-sans text-[15px] leading-normal text-grey">
+        {source}
+      </figcaption>
+    )}
+  </figure>
+);
+
+/**
+ * Splits text such as `"I saw him" - Emma Smith`. Text that does not end with
+ * a name after the closing quotation mark stays whole.
+ */
+export const splitQuote = (text: string) => {
+  const match = /^([\s\S]*["”'’])\s*[-–—]\s*([^"”]+)$/.exec(text.trim());
+  return match?.[1] && match[2]
+    ? { quote: match[1], name: match[2].trim() }
+    : { quote: text, name: undefined };
+};
+
+const getQuoteSource = (item: RestorationTimelineItem, name?: string) => {
+  const { date, endDate, type } = item;
+  return [name, date && DateFormat.event({ date, endDate, type })]
+    .filter(Boolean)
+    .join(', ');
+};
+
+const TimelineQuoteCard = ({ item }: { item: RestorationTimelineItem }) => {
+  const { quote, name } = splitQuote(item.text);
   return (
-    <Component {...rest}>
-      <span className="italic">{item.text}</span>
-      {item.subText}
-      <span>
-        {item.links.map((link, i) => (
-          <Annotation link={link} key={i} linkNumber={annotate(link)} />
-        ))}
-      </span>
-    </Component>
+    <QuoteCard source={getQuoteSource(item, name)} links={item.links}>
+      {quote}
+    </QuoteCard>
   );
 };
 
-export const RestorationQuote: DisplayListItemComponent<
+export const TimelineListItem: DisplayListItemComponent<
   RestorationTimelineItem
 > = ({ item, contentEditable: _, ...rest }) => {
-  const [quote, name] = item.text.split('-');
+  const { quote, name } = splitQuote(item.text);
   return (
-    <Quote
-      item={{
-        text: quote || '',
-        subText: name ? (
-          <>
-            <span className="font-medium">-{name}</span>
-            {item.date && (
-              <span className="">
-                {' '}
-                {DateFormat.fullTextRange(item.date, item.endDate)}
-              </span>
-            )}
-          </>
-        ) : null,
-        links: item.links,
-      }}
-      {...rest}
-    />
+    <li {...rest}>
+      <span className={name ? 'italic' : undefined}>{quote}</span>
+      <span> – {getQuoteSource(item, name)}</span>
+      <Citations links={item.links} />
+    </li>
   );
 };

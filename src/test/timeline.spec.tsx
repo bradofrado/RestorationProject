@@ -1,78 +1,208 @@
-import { render, getAllByRole, itemsSorted, categories } from './util';
 import userEvent from '@testing-library/user-event';
-import {
-  TimelineContainer,
-  type TimelineProps,
-} from '../utils/components/Timeline/Timeline';
-const getUrl = (pageId: string) => {
-  return pageId;
-};
+import { QueryStateProvider } from '~/utils/components/hooks/query-state';
+import { TimelineView } from '~/utils/components/Timeline/timeline-view';
+import { getEvents, getTopics } from '~/utils/get-events';
+import { createCategory, createItem, utah } from './fixtures';
+import { setUrl } from './navigation-mock';
+import { act, fireEvent, render, screen, waitFor, within } from './util';
 
-jest.mock('src/utils/services/EventPageService', () => ({
-  useGetPageUrl: () => ({
-    isLoading: false,
-    isError: false,
-    data: getUrl,
+jest.mock('next/navigation', () =>
+  jest.requireActual<typeof import('./navigation-mock')>('./navigation-mock')
+);
+
+const plates = createItem({
+  date: utah(1827, 9, 22),
+  text: 'Joseph obtains the plates',
+  links: [
+    { link: 'https://example.com/a', note: 'A letter' },
+    { link: 'https://example.com/b' },
+  ],
+});
+const categories = [
+  createCategory({
+    id: 1,
+    name: 'Book of Mormon',
+    pageId: 'essay',
+    items: [plates, createItem({ date: utah(1829), text: 'Translation' })],
   }),
-}));
+  createCategory({
+    id: 2,
+    name: 'Zion',
+    items: [
+      plates,
+      createItem({ date: utah(1831), text: 'Missouri' }),
+      createItem({ date: utah(1852), text: 'Announcement' }),
+      createItem({ date: utah(1883), text: 'Interview' }),
+    ],
+  }),
+  createCategory({
+    id: 3,
+    name: 'Temple',
+    items: [createItem({ date: utah(1836), text: 'Kirtland' })],
+  }),
+];
 
-const renderTimeline = (props?: TimelineProps) => {
-  const defaultProps = {
-    categories: categories,
-  };
-  return {
-    user: userEvent.setup(),
-    ...render(<TimelineContainer {...props} {...defaultProps} />),
-  };
+const renderTimeline = (url = '/timeline') => {
+  setUrl(url);
+  const events = getEvents(categories);
+  render(
+    <QueryStateProvider>
+      <TimelineView
+        events={events}
+        topics={getTopics(categories, events)}
+        essays={[{ id: 'essay', title: 'The plates', url: 'plates' }]}
+      />
+    </QueryStateProvider>
+  );
+  return userEvent.setup();
 };
 
-describe('<Timeline/>', () => {
-  test('should show 13 timeline items with correct sorting', () => {
-    const { getAllByTestId } = renderTimeline();
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const getTexts = () =>
+  screen
+    .queryAllByTestId('timeline-event')
+    .map((event) => event.querySelector('.font-serif')?.textContent);
 
-    const items = getAllByTestId('timeline-item');
-    expect(items.length).toBe(itemsSorted.length);
+const allTexts = [
+  'Joseph obtains the plates',
+  'Translation',
+  'Missouri',
+  'Kirtland',
+  'Announcement',
+  'Interview',
+];
+const events = () => screen.getByRole('region', { name: 'Events' });
+const scrollTo = (top: number) =>
+  fireEvent.scroll(events(), { target: { scrollTop: top } });
+/** The label of the highlighted bar */
+const highlighted = () =>
+  screen
+    .getAllByRole('button', { pressed: true })
+    .map((bar) => bar.getAttribute('aria-label'))
+    .filter(Boolean);
 
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      const itemSorted = itemsSorted[i];
-      if (!item || !itemSorted) {
-        fail('Cannot find item ' + i.toString());
-      }
+// jsdom has no layout, so give every year a height of 1000 pixels
+const YEAR_HEIGHT = 1000;
+beforeEach(() => {
+  jest
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      const parent = this.parentElement;
+      const top =
+        this.dataset.year && parent
+          ? Array.from(parent.children).indexOf(this) * YEAR_HEIGHT -
+            parent.scrollTop
+          : 0;
+      return { top } as DOMRect;
+    });
+});
+afterEach(() => jest.restoreAllMocks());
 
-      expect(item.getElementsByTagName('p').length).toBe(1);
-      expect(getAllByRole(item, 'link').length).toBe(itemSorted.links.length);
+describe('<TimelineView/>', () => {
+  it('shows every year with events and starts on 1827', () => {
+    renderTimeline();
+    expect(getTexts()).toEqual(allTexts);
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((x) => x.textContent)
+    ).toEqual([
+      'Topics',
+      '1827, 1 event',
+      '1829, 1 event',
+      '1831, 1 event',
+      '1836, 1 event',
+      '1852–1883, 2 events',
+    ]);
+    expect(highlighted()).toEqual(['1827, 1 event']);
+    expect(button(/All topics/)).toHaveTextContent('6');
+    expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
+  });
 
-      const p = item.getElementsByTagName('p')[0];
+  it('shows the date, topics and every source', () => {
+    renderTimeline();
+    const event = within(
+      screen.getAllByTestId('timeline-event')[0] as HTMLElement
+    );
+    expect(event.getByText('September 22, 1827')).toBeInTheDocument();
+    expect(event.getByText('Book of Mormon, Zion')).toBeInTheDocument();
+    expect(
+      event.getAllByRole('link').map((link) => link.getAttribute('href'))
+    ).toEqual(['https://example.com/a', 'https://example.com/b']);
+  });
 
-      if (!p) {
-        fail('Cannot find paragraph ' + i.toString());
-      }
+  it('highlights the year that is scrolled to', async () => {
+    renderTimeline();
+    const entries = window.history.length;
+    scrollTo(YEAR_HEIGHT + 200);
+    expect(highlighted()).toEqual(['1829, 1 event']);
+    scrollTo(4 * YEAR_HEIGHT);
+    expect(highlighted()).toEqual(['1852 to 1883, 2 events']);
+    scrollTo(2 * YEAR_HEIGHT);
+    expect(highlighted()).toEqual(['1831, 1 event']);
 
-      expect(p.innerHTML).toContain(itemSorted.text);
+    await waitFor(() => expect(window.location.search).toBe('?year=1831'));
+    expect(window.history.length).toBe(entries);
+    // The new URL does not move the reader
+    expect(events().scrollTop).toBe(2 * YEAR_HEIGHT);
+  });
 
-      for (let j = 0; j < itemSorted.links.length; j++) {
-        const a = item.getElementsByTagName('a')[j];
-        if (!a) {
-          fail(`Cannot find a tag ${j} for item ${i}`);
-        }
+  it('scrolls to the year of a bar, with one bar for the years after 1845', async () => {
+    const user = renderTimeline();
+    await user.click(button('1852 to 1883, 2 events'));
+    expect(events().scrollTop).toBe(4 * YEAR_HEIGHT);
+    expect(highlighted()).toEqual(['1852 to 1883, 2 events']);
+    expect(window.location.search).toBe('?year=later');
+    expect(button('1828, 0 events')).toBeDisabled();
+  });
 
-        expect(a.href).toBe(itemSorted.links[j]);
-      }
+  it('returns to the earlier year with the back button', async () => {
+    const user = renderTimeline('/timeline?year=1829');
+    expect(events().scrollTop).toBe(YEAR_HEIGHT);
+    await user.click(button('1836, 1 event'));
+    expect(events().scrollTop).toBe(3 * YEAR_HEIGHT);
+    act(() => window.history.back());
+    await waitFor(() => expect(events().scrollTop).toBe(YEAR_HEIGHT));
+    expect(highlighted()).toEqual(['1829, 1 event']);
+  });
 
-      // await user.hover(item);
+  it('keeps the year when the topic changes', async () => {
+    const user = renderTimeline('/timeline?year=1831');
+    await user.click(button(/Zion/));
+    expect(window.location.search).toBe('?year=1831&topic=2');
+    expect(getTexts()).toEqual([
+      'Joseph obtains the plates',
+      'Missouri',
+      'Announcement',
+      'Interview',
+    ]);
+    expect(highlighted()).toEqual(['1831, 1 event']);
+    expect(events().scrollTop).toBe(YEAR_HEIGHT);
+  });
 
-      // if (itemSorted.pageId) {
-      // 	expect(getAllByRole(item, 'link').length).toBe(itemSorted.links.length + 1);
-      // 	const a = item.getElementsByTagName('a')[itemSorted.links.length];
-      // 	if (!a) {
-      // 		fail('Cannot find hover tag ' + i.toString());
-      // 	}
+  it('opens the next year with events when the topic has none', async () => {
+    const user = renderTimeline();
+    await user.click(button(/Temple/));
+    expect(getTexts()).toEqual(['Kirtland']);
+    expect(highlighted()).toEqual(['1836, 1 event']);
+  });
 
-      // 	expect(a.href).toBe(`http://localhost/${getUrl(itemSorted.pageId)}`);
-      // } else {
-      // 	expect(getAllByRole(item, 'link').length).toBe(itemSorted.links.length);
-      // }
-    }
+  it('opens the first year of a topic when the URL has no year', () => {
+    renderTimeline('/timeline?topic=3');
+    expect(highlighted()).toEqual(['1836, 1 event']);
+  });
+
+  it('links to the essay of the topic', () => {
+    renderTimeline('/timeline?topic=1');
+    expect(
+      screen.getByRole('link', { name: 'Read the essay: The plates' })
+    ).toHaveAttribute('href', '/essays/plates');
+  });
+
+  it.each([
+    '?condensed=true&filteredCategories=[1,2]&selectedIndex=4',
+    '?year=1700&topic=99',
+    '?year=nonsense',
+  ])('opens on 1827 with %s', (search) => {
+    renderTimeline(`/timeline${search}`);
+    expect(highlighted()).toEqual(['1827, 1 event']);
   });
 });
