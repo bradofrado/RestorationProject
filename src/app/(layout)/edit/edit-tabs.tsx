@@ -1,14 +1,14 @@
 import Link from 'next/link';
 import { Suspense, type FC } from 'react';
 import TabControl, { type TabItem } from '~/utils/components/base/tab';
-import { EditPages } from '~/utils/components/edit/edit-pages';
+import { EssayPicker } from '~/utils/components/essay-editor/essay-picker';
 import { EditTimelineItems } from '~/utils/components/edit/edit-timeline-items';
 
 export const EditTabs: FC<{ tab: 'page' | 'timeline' }> = ({ tab }) => {
   const tabItems: TabItem[] = [
     {
-      label: 'Page Items',
-      component: <EditPages />,
+      label: 'Essays',
+      component: <EssayPicker />,
       href: '/edit/essays',
     },
     {
@@ -25,14 +25,6 @@ export const EditTabs: FC<{ tab: 'page' | 'timeline' }> = ({ tab }) => {
       >
         &lt; Back to timeline
       </Link>
-      {tab === 'page' && (
-        <p className="mt-3 text-sm">
-          <Link href="/edit/essays-next" className="underline">
-            Try the new essay editor
-          </Link>
-          . Readers will not see what you change there yet.
-        </p>
-      )}
       <Suspense>
         <TabControl
           selectedIndex={tab === 'page' ? 0 : 1}

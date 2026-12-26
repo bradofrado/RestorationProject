@@ -1,10 +1,9 @@
 'use client';
 
-import { TRPCClientError } from '@trpc/client';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
 import { api, type RouterOutputs } from '~/utils/api';
 import {
   ConflictError,
@@ -14,9 +13,11 @@ import {
   type EssayDocumentBlock,
   essayDraftSchema,
 } from '~/utils/essay-document/schema';
-import { useGetPages } from '~/utils/services/EventPageService';
+import { getPageUrl } from '~/utils/get-page-url';
 import { useGetCategories } from '~/utils/services/TimelineService';
 import Button from '../base/buttons/button';
+import { describeError, getErrorCode } from './describe-error';
+import { DetailsForm } from './details-form';
 import { useAutosave } from './use-autosave';
 
 const EssayEditor = dynamic(() => import('./essay-editor'), {
@@ -24,52 +25,17 @@ const EssayEditor = dynamic(() => import('./essay-editor'), {
   loading: () => <p>Loading the editor…</p>,
 });
 
-export const EssayDrafts = () => {
-  const id = useSearchParams().get('id');
-  return (
-    <div className="mx-auto w-full max-w-4xl px-gutter pb-24 pt-6">
-      <Link
-        href={id ? '/edit/essays-next' : '/edit/essays'}
-        className="text-sm underline underline-offset-4"
-      >
-        {id ? 'All essays' : 'Back to the current editor'}
-      </Link>
-      <p className="my-4 rounded-md bg-tint p-3 text-sm">
-        This is a test of the new editor. Drafts save here, but readers will not
-        see them, and they will be replaced when the new editor goes live. Keep
-        making real changes in the current editor.
-      </p>
-      {id ? <EssayDraft key={id} pageId={id} /> : <EssayPicker />}
-    </div>
-  );
-};
-
-const EssayPicker = () => {
-  const { data: pages, error } = useGetPages();
-  if (error) return <p role="alert">Could not load the essays.</p>;
-  if (!pages) return <p>Loading…</p>;
-
-  return (
-    <>
-      <h1 className="font-serif text-3xl">Essays</h1>
-      <ul className="mt-3 divide-y divide-rule">
-        {pages.map(({ id, title, isPublished }) => (
-          <li key={id}>
-            <Link
-              href={`/edit/essays-next?id=${id}`}
-              className="flex min-h-[44px] items-center justify-between gap-4 py-2 hover:underline"
-            >
-              {title}
-              {!isPublished && (
-                <span className="text-sm text-grey">Not published</span>
-              )}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-};
+export const EssayDraftPage = ({ pageId }: { pageId: string }) => (
+  <div className="mx-auto w-full max-w-4xl px-gutter pb-24 pt-6">
+    <Link
+      href="/edit/essays"
+      className="mb-4 inline-block text-sm underline underline-offset-4"
+    >
+      All essays
+    </Link>
+    <EssayDraft pageId={pageId} />
+  </div>
+);
 
 type LoadedDraft = NonNullable<RouterOutputs['page']['getEssayDraft']>;
 
@@ -112,9 +78,16 @@ interface DraftEditorProps {
 }
 
 const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
+  const router = useRouter();
   // Mutation hooks load every query again afterwards, which is too much here
-  const { client } = api.useUtils();
+  const utils = api.useUtils();
+  const { client } = utils;
+  const pageId = draft.page.id;
+  const [page, setPage] = useState(draft.page);
   const [isChanged, setIsChanged] = useState(draft.isChanged);
+  const latestRevision = useRef(draft.revision);
+  const [error, setError] = useState<string>();
+  const [isBusy, setIsBusy] = useState(false);
 
   const { autosave, status } = useAutosave<EssayDocumentBlock[]>({
     revision: draft.revision,
@@ -127,42 +100,154 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
       }
       try {
         const saved = await client.page.saveEssayDraft.mutate({
-          pageId: draft.page.id,
+          pageId,
           revision,
           document: result.data,
         });
         setIsChanged(saved.isChanged);
+        latestRevision.current = saved.revision;
         return saved.revision;
       } catch (error) {
-        const code =
-          error instanceof TRPCClientError &&
-          (error.data as { code?: string } | null)?.code;
-        if (code === 'CONFLICT') throw new ConflictError();
-        throw new Error(
-          code === 'UNAUTHORIZED'
-            ? 'Sign in again in another tab, then try again'
-            : 'Check your connection, then try again'
-        );
+        if (getErrorCode(error) === 'CONFLICT') throw new ConflictError();
+        throw new Error(describeError(error));
       }
     },
   });
 
+  /** For the buttons, so that only one of them works at a time */
+  const run = async (action: () => Promise<void>) => {
+    setIsBusy(true);
+    setError(undefined);
+    try {
+      await action();
+      // The list of essays shows titles and what is published
+      void utils.page.getPages.invalidate();
+    } catch (error) {
+      setError(`That did not work. ${describeError(error)}.`);
+    }
+    setIsBusy(false);
+  };
+
+  const onPublish = () =>
+    run(async () => {
+      const publishedRevision = await autosave.withSaved(async (revision) => {
+        try {
+          await client.page.publishEssay.mutate({ pageId, revision });
+        } catch (error) {
+          throw getErrorCode(error) === 'CONFLICT'
+            ? new ConflictError()
+            : error;
+        }
+        return revision;
+      });
+      if (publishedRevision === undefined) return;
+      setPage((page) => ({ ...page, isPublished: true }));
+      // Something newer can have been saved since then
+      setIsChanged(publishedRevision !== latestRevision.current);
+    });
+
+  const onUnpublish = () =>
+    run(async () => {
+      if (!window.confirm('Hide this essay from readers?')) return;
+      await client.page.unpublishEssay.mutate(pageId);
+      setPage((page) => ({ ...page, isPublished: false }));
+    });
+
+  const onDelete = () =>
+    run(async () => {
+      if (!window.confirm(`Delete "${page.title}"?`)) return;
+      await client.page.deletePage.mutate(pageId);
+      router.push('/edit/essays');
+    });
+
+  const isUpToDate = page.isPublished && !isChanged && status.type === 'saved';
+  const url = getPageUrl(page.url);
+
   return (
     <>
-      <h1 className="font-serif text-3xl">{draft.page.title}</h1>
-      <div className="sticky top-0 z-[5] my-3 border-b border-rule bg-white py-2 text-sm">
-        <Status
-          status={status}
-          onRetry={() => void autosave.flush()}
-          onReload={() => void onReload()}
-        />
-        {isChanged && (
+      <h1 className="font-serif text-3xl">{page.title}</h1>
+      <details className="my-3 rounded-md border border-rule p-3">
+        <summary className="cursor-pointer text-sm font-medium">
+          Title, description and address
+        </summary>
+        <div className="mt-3">
+          <DetailsForm
+            initial={page}
+            label="Save details"
+            note={
+              page.isPublished &&
+              'Readers see changes to these right away, without publishing.'
+            }
+            onSubmit={async (details) => {
+              await client.page.updateEssayDetails.mutate({ pageId, details });
+              setPage((page) => ({ ...page, ...details }));
+              void utils.page.getPages.invalidate();
+            }}
+          />
+          <Button
+            mode="secondary"
+            className="mt-4"
+            disabled={isBusy}
+            onClick={() => void onDelete()}
+          >
+            Delete essay
+          </Button>
+        </div>
+      </details>
+      <div
+        data-essay-bar
+        className="sticky top-0 z-[5] my-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule bg-white py-2 text-sm"
+      >
+        <div>
+          <Status
+            status={status}
+            onRetry={() => void autosave.flush()}
+            onReload={() => void onReload()}
+          />
           <p className="text-grey">
-            {draft.page.isPublished
-              ? 'This draft is different from the published essay.'
-              : 'This essay is not published.'}
+            {!page.isPublished
+              ? 'Readers cannot see this essay.'
+              : isUpToDate
+              ? 'Readers see this version.'
+              : 'Readers do not see your latest changes yet.'}
           </p>
-        )}
+          {error && (
+            <p role="alert" className="text-red">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            as="a"
+            mode="secondary"
+            href={`${url}?preview`}
+            target="_blank"
+          >
+            Preview
+          </Button>
+          {page.isPublished && (
+            <>
+              <Button as="a" mode="secondary" href={url} target="_blank">
+                View
+              </Button>
+              <Button
+                mode="secondary"
+                disabled={isBusy}
+                onClick={() => void onUnpublish()}
+              >
+                Unpublish
+              </Button>
+            </>
+          )}
+          <Button
+            className="disabled:opacity-50"
+            disabled={isBusy || isUpToDate || status.type === 'conflict'}
+            onClick={() => void onPublish()}
+          >
+            {page.isPublished ? 'Publish changes' : 'Publish'}
+          </Button>
+        </div>
       </div>
       <EssayEditor
         initialDocument={draft.draft}

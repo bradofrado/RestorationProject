@@ -57,7 +57,7 @@ const getContent = (block: ComponentSettings) => block.data?.content ?? '';
 const getHeaderLevel = (block: ComponentSettings) =>
   parseSettings(block).level ?? 2;
 
-const comparable = (text: string) =>
+export const comparable = (text: string) =>
   decode(text)
     .replace(/<[^>]*>/g, '')
     .toLowerCase()
@@ -133,7 +133,7 @@ export const getFootnotes = (citations: Annotation[]): Footnote[] => {
   }));
 };
 
-const createIds = () => {
+export const createIds = () => {
   const used = new Set([FOOTNOTES_ID]);
   return (text: string) => {
     const slug =

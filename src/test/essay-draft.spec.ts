@@ -1,5 +1,13 @@
 /** @jest-environment node */
-import { getEssayDraft, saveEssayDraft } from '~/server/dao/essayDAO';
+import { Prisma } from '@prisma/client';
+import {
+  createEssay,
+  findEssay,
+  getEssayDraft,
+  publishEssay,
+  saveEssayDraft,
+  updateEssayDetails,
+} from '~/server/dao/essayDAO';
 import { type Db } from '~/server/db';
 import { type EssayDocumentBlock } from '~/utils/essay-document/schema';
 
@@ -20,27 +28,38 @@ const createDb = () => {
     draft: stored('Old'),
     published: stored('Old'),
     revision: 3,
-    page: { id: '1', title: 'Title' },
+    page: { id: '1', title: 'Title', isPublished: false },
   };
   const db = {
+    $transaction: (run: (tx: unknown) => unknown) => run(db),
+    page: {
+      update: ({ data }: { data: object }) => {
+        Object.assign(row.page, data);
+        return Promise.resolve({ url: 'essay' });
+      },
+    },
     essayDocument: {
       findFirst: ({ where }: { where: { pageId: string } }) =>
         Promise.resolve(where.pageId === '1' ? { ...row } : null),
       updateMany: (args: {
         where: { pageId: string; revision: number };
-        data: { draft: unknown };
+        data: { draft?: unknown; published?: unknown };
       }) => {
         const { pageId, revision } = args.where;
         if (pageId !== '1' || revision !== row.revision) {
           return Promise.resolve({ count: 0 });
+        }
+        if (args.data.published) {
+          row.published = args.data.published;
+          return Promise.resolve({ count: 1 });
         }
         row.draft = JSON.parse(JSON.stringify(args.data.draft));
         row.revision++;
         return Promise.resolve({ count: 1 });
       },
     },
-  } as unknown as Db;
-  return { db, row };
+  };
+  return { db: db as unknown as Db, row };
 };
 
 describe('saveEssayDraft', () => {
@@ -95,5 +114,118 @@ describe('getEssayDraft', () => {
     await saveEssayDraft({ db, pageId: '1', revision: 3, document });
     expect(await get()).toMatchObject({ revision: 4, isChanged: true });
     expect(await getEssayDraft({ db, pageId: '2' })).toBeNull();
+  });
+});
+
+describe('publishEssay', () => {
+  it('shows the saved draft to readers', async () => {
+    const { db, row } = createDb();
+    const document = createDocument('New');
+    await saveEssayDraft({ db, pageId: '1', revision: 3, document });
+    await publishEssay({ db, pageId: '1', revision: 4 });
+    expect(row).toMatchObject({
+      published: stored('New'),
+      revision: 4,
+      page: { isPublished: true },
+    });
+  });
+
+  it('refuses when a newer draft was saved', async () => {
+    const { db, row } = createDb();
+    await expect(
+      publishEssay({ db, pageId: '1', revision: 2 })
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(row.page.isPublished).toBe(false);
+  });
+
+  it('refuses a draft with a link that readers should not open', async () => {
+    const { db, row } = createDb();
+    const link = {
+      type: 'footnote',
+      props: { link: 'javascript:1', note: '' },
+    };
+    row.draft = [{ ...createDocument('')[0], content: [link] }];
+    await expect(
+      publishEssay({ db, pageId: '1', revision: 3 })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(row.published).toEqual(stored('Old'));
+  });
+});
+
+describe('details of an essay', () => {
+  const details = { title: 'Title', description: '', url: 'used' };
+  const error = new Prisma.PrismaClientKnownRequestError('Unique', {
+    code: 'P2002',
+    clientVersion: '6',
+  });
+  const db = {
+    page: {
+      findFirst: () => Promise.resolve({ url: 'old' }),
+      create: () => Promise.reject(error),
+      update: () => Promise.reject(error),
+    },
+  } as unknown as Db;
+
+  it('explains that an address is already used', async () => {
+    const message = expect.stringContaining(
+      'already has this address'
+    ) as string;
+    await expect(createEssay({ db, details })).rejects.toMatchObject({
+      message,
+    });
+    await expect(
+      updateEssayDetails({ db, pageId: '1', details })
+    ).rejects.toMatchObject({ message });
+  });
+});
+
+describe('findEssay', () => {
+  const createEssayDb = (page: object) =>
+    ({
+      page: {
+        findFirst: ({ where }: { where: { isPublished?: true } }) =>
+          Promise.resolve(
+            where.isPublished && !(page as { isPublished: boolean }).isPublished
+              ? null
+              : { title: 'Title', description: '', settings: [], ...page }
+          ),
+      },
+    } as unknown as Db);
+  const document = { draft: stored('Draft'), published: stored('Live') };
+  const find = async (page: object, isEditor: boolean, isPreview: boolean) => {
+    const db = createEssayDb(page);
+    const essay = await findEssay({ db, url: 'essay', isEditor, isPreview });
+    return essay && (essay.blocks ? JSON.stringify(essay.blocks) : 'old');
+  };
+
+  it('never shows a draft to readers', async () => {
+    const page = { isPublished: true, document };
+    expect(await find(page, false, true)).toContain('Live');
+    expect(await find({ ...page, isPublished: false }, false, true)).toBeNull();
+  });
+
+  it('shows editors a draft when they ask, or when nothing is live', async () => {
+    const page = { isPublished: true, document };
+    expect(await find(page, true, false)).toContain('Live');
+    expect(await find(page, true, true)).toContain('Draft');
+    expect(await find({ ...page, isPublished: false }, true, false)).toContain(
+      'Draft'
+    );
+  });
+
+  it('falls back to the old blocks and warns', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation();
+    expect(
+      await find({ isPublished: true, document: null }, false, false)
+    ).toBe('old');
+    expect(
+      await find(
+        { isPublished: true, document: { ...document, published: null } },
+        false,
+        false
+      )
+    ).toBe('old');
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 });

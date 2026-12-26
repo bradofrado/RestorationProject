@@ -6,7 +6,8 @@
  *   DATABASE_URL=... npm run essays:copy -- --write   writes the documents
  *
  * It skips essays that were saved in the new editor. `--reset` overwrites those
- * too. Only use it before release 3, while drafts in the new editor are tests.
+ * too. Only use it right before release 3 goes live, while drafts in the new
+ * editor are tests. It stops if something was published from the new editor.
  */
 import { Prisma, PrismaClient } from '@prisma/client';
 import { parseArgs } from 'node:util';
@@ -62,6 +63,18 @@ const main = async () => {
       throw new Error(`Cannot convert /essays/${page.url}`, { cause: error });
     }
   });
+
+  // From then on the documents are the real essays, not the old blocks
+  if (
+    options.reset &&
+    (await prisma.essayDocument.count({
+      where: { publishedAt: { not: null } },
+    }))
+  ) {
+    throw new Error(
+      'An essay was already published from the new editor, so --reset would lose work'
+    );
+  }
 
   let copied = 0;
   await prisma.$transaction(

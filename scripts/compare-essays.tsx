@@ -1,92 +1,23 @@
 import { decode } from 'entities';
+import { type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { RenderDocument } from '~/utils/components/event-page/render-document';
 import { RenderPage } from '~/utils/components/event-page/render-page';
-import { getEssay } from '~/utils/essay';
+import { type Footnote, getEssay } from '~/utils/essay';
 import { toBlockData } from '~/utils/essay-document/block-data';
+import { type EssayNode, getDocumentEssay } from '~/utils/essay-document/essay';
 import {
-  parseLinks,
   type EssayDocumentBlock,
-  type Inline,
+  flattenBlocks,
 } from '~/utils/essay-document/schema';
 import { selectItems } from '~/utils/timeline-items';
 import { type ComponentSettings, type EventPage } from '~/utils/types/page';
 import { type TimelineCategory } from '~/utils/types/timeline';
 
 /**
- * Compares an essay in the old blocks with its document, as readers see them.
- *
- * The public page cannot show documents until release 3. Until then, this turns
- * the document back into old blocks and renders both with the page that readers
- * get today. That proves the document holds everything the page needs. Release 3
- * must replace `toPage` with its new renderer, to prove that one too.
+ * Compares an essay in the old blocks with its document. It renders each with
+ * the components that readers get, and compares what they would see.
  */
-
-const encode = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-const toMarkup = (content: Inline[]) =>
-  content
-    .map((item) => {
-      if (item.type === 'footnote') return `[${JSON.stringify(item.props)}]`;
-      // Only the new editor can add links, so a copied essay has none
-      if (item.type === 'link') throw new Error('Old blocks have no links');
-      const text = encode(item.text);
-      return item.styles.bold ? `<b>${text}</b>` : text;
-    })
-    .join('');
-
-const toPlain = (content: Inline[]) =>
-  content.map((item) => (item.type === 'text' ? item.text : '')).join('');
-
-type OldData = [
-  component: ComponentSettings['component'],
-  content: string,
-  properties?: Record<string, unknown>
-];
-
-const toOldData = (block: EssayDocumentBlock): OldData => {
-  switch (block.type) {
-    case 'heading':
-      return ['Header', encode(toPlain(block.content)), block.props];
-    case 'paragraph':
-      return ['Paragraph', toMarkup(block.content)];
-    case 'numberedListItem':
-      throw new Error('Old blocks have no numbered lists');
-    case 'bulletListItem':
-      return ['List', 'custom', { items: [toMarkup(block.content)] }];
-    case 'sourceQuote': {
-      const { reference, links, isVerse } = block.props;
-      return [
-        'Quote',
-        isVerse ? toMarkup(block.content) : toPlain(block.content),
-        { quote: '', reference, links: parseLinks(links), isVerse },
-      ];
-    }
-    default: {
-      const { component, content, settings } = toBlockData(block);
-      return [component, content, settings];
-    }
-  }
-};
-
-const toPage = (page: EventPage, blocks: EssayDocumentBlock[]): EventPage => ({
-  ...page,
-  settings: blocks.map(toOldData).map(([component, content, props], i) => ({
-    id: i,
-    pageId: page.id,
-    component,
-    order: i,
-    data: {
-      content,
-      properties: JSON.stringify({
-        margin: 0,
-        color: '#000',
-        ...(component === 'List' && { group: false }),
-        ...props,
-      }),
-    },
-  })),
-});
 
 /** One line for each piece of text or image, in reading order */
 const getLines = (html: string) =>
@@ -97,54 +28,112 @@ const getLines = (html: string) =>
         new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
       return `\n(image ${get('src')} ${get('alt')})\n`;
     })
-    .replace(/<\/?(?:a|b|sup|span)\b[^>]*>/g, '')
+    // The old page lost some spaces between a footnote and the next bold word
+    .replace(/<\/sup>\s*/g, '</sup> ')
+    .replace(/<\/?(?:a|b|i|sup|span)\b[^>]*>/g, '')
     .replace(/<[^>]*>/g, '\n')
     .split('\n')
     .map((line) => decode(line).replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
-const getEvents = (
-  settings: ComponentSettings[],
+const describeEvents = (
+  component: string,
+  categoryId: number,
+  itemIds: number[] | undefined,
   categories: TimelineCategory[]
-) =>
-  settings
-    .filter(
-      ({ component, data }) =>
-        component === 'Timeline' ||
-        (component === 'List' && data.content !== 'custom')
-    )
-    .map(({ component, data }) => {
-      const { timelineItemIds } = JSON.parse(data.properties || '{}') as {
-        timelineItemIds?: number[];
-      };
-      const category = categories.find(({ id }) => id === Number(data.content));
-      const ids = selectItems(category?.items ?? [], timelineItemIds).map(
-        ({ id }) => id
-      );
-      // Tells "every event" apart from a list of all the current ones
-      return `${component} of topic ${Number(data.content) || 0}, ${
-        timelineItemIds ? 'chosen' : 'all'
-      } events: ${ids.join(', ')}`;
-    });
+) => {
+  const category = categories.find(({ id }) => id === categoryId);
+  const ids = selectItems(category?.items ?? [], itemIds).map(({ id }) => id);
+  // Tells "every event" apart from a list of all the current ones
+  return `${component} of topic ${categoryId}, ${
+    itemIds ? 'chosen' : 'all'
+  } events: ${ids.join(', ')}`;
+};
+
+const hasEvents = (component: string, content: string) =>
+  component === 'Timeline' || (component === 'List' && content !== 'custom');
 
 const isEmptyList = ({ component, data }: ComponentSettings) =>
   component === 'List' &&
   data.content === 'custom' &&
   !(JSON.parse(data.properties || '{}') as { items?: string[] }).items?.length;
 
-const describe = (page: EventPage, categories: TimelineCategory[]) => {
-  const { blocks, contents, footnotes } = getEssay(page, categories);
-  return {
-    text: getLines(
-      renderToStaticMarkup(<RenderPage page={page} categories={categories} />)
-    ),
-    'header ids': blocks.flatMap(({ headerId }) => headerId ?? []),
-    contents: contents.map(({ id, label }) => `${id}: ${label}`),
-    footnotes: footnotes.map(({ number, source }) =>
-      [number, source.title, source.link, source.note ?? ''].join(' | ')
-    ),
-    events: getEvents(page.settings, categories),
-  };
+const describe = (
+  element: ReactElement,
+  essay: {
+    headerIds: string[];
+    contents: { id: string; label: string }[];
+    footnotes: Footnote[];
+  },
+  events: string[]
+) => ({
+  text: getLines(renderToStaticMarkup(element)),
+  'header ids': essay.headerIds,
+  contents: essay.contents.map(({ id, label }) => `${id}: ${label}`),
+  footnotes: essay.footnotes.map(({ number, source }) =>
+    [number, source.title, source.link, source.note ?? ''].join(' | ')
+  ),
+  events,
+});
+
+const describePage = (page: EventPage, categories: TimelineCategory[]) => {
+  const essay = getEssay(page, categories);
+  return describe(
+    <RenderPage page={page} categories={categories} />,
+    {
+      ...essay,
+      headerIds: essay.blocks.flatMap(({ headerId }) => headerId ?? []),
+    },
+    page.settings
+      .filter(({ component, data }) => hasEvents(component, data.content))
+      .map(({ component, data }) => {
+        const { timelineItemIds } = JSON.parse(data.properties || '{}') as {
+          timelineItemIds?: number[];
+        };
+        return describeEvents(
+          component,
+          Number(data.content) || 0,
+          timelineItemIds,
+          categories
+        );
+      })
+  );
+};
+
+const getHeaderIds = (nodes: EssayNode[]): string[] =>
+  nodes.flatMap((node) => {
+    switch (node.type) {
+      case 'heading':
+        return node.id;
+      case 'indented':
+        return getHeaderIds(node.nodes);
+      case 'list':
+        return node.items.flatMap(({ nodes }) => getHeaderIds(nodes));
+      default:
+        return [];
+    }
+  });
+
+const describeDocument = (
+  page: EventPage,
+  blocks: EssayDocumentBlock[],
+  categories: TimelineCategory[]
+) => {
+  const essay = getDocumentEssay(page, blocks, categories);
+  return describe(
+    <RenderDocument page={page} blocks={blocks} categories={categories} />,
+    { ...essay, headerIds: getHeaderIds(essay.nodes) },
+    flattenBlocks(blocks).flatMap((block) => {
+      if (block.type !== 'timeline' && block.type !== 'topicList') return [];
+      const { component, content, settings } = toBlockData(block);
+      return describeEvents(
+        component,
+        Number(content),
+        settings.timelineItemIds as number[] | undefined,
+        categories
+      );
+    })
+  );
 };
 
 /** Describes every difference. An empty array means that they are the same. */
@@ -155,8 +144,8 @@ export const compareEssay = (
 ): string[] => {
   // A list without items only shows "List is empty", and has nothing to copy
   const settings = page.settings.filter((block) => !isEmptyList(block));
-  const before = describe({ ...page, settings }, categories);
-  const after = describe(toPage(page, document), categories);
+  const before = describePage({ ...page, settings }, categories);
+  const after = describeDocument(page, document, categories);
 
   return (Object.keys(before) as (keyof typeof before)[]).flatMap((part) => {
     const length = Math.max(before[part].length, after[part].length);

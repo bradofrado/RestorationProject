@@ -9,7 +9,7 @@ import { useParseSettings } from '../utils/parse-settings';
 import { SettingsComponentSettingsSchema } from '../utils/settings-component';
 import { type DataComponent } from '../utils/types';
 import { type z } from 'zod';
-import { type FC } from 'react';
+import { type ComponentProps, type FC } from 'react';
 import { useAnnotationLink } from '../../event-page/annotation-provider';
 import { useBlockStyle } from '../utils/use-block-style';
 
@@ -17,6 +17,24 @@ export const HeaderSettingsSchema = SettingsComponentSettingsSchema.extend({
   level: HeaderLevelsSchema,
 });
 export type HeaderSettings = z.infer<typeof HeaderSettingsSchema>;
+
+/** A header of a published essay */
+export const PublishedHeader = ({
+  level: savedLevel,
+  ...rest
+}: { level: number } & ComponentProps<'h2'>) => {
+  // The title of the page is the only level 1 header
+  const level = Math.max(savedLevel, 2);
+  const Component = `h${level}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+  return (
+    <Component
+      className={`text-balance font-serif leading-tight ${
+        level === 2 ? 'text-[32px]' : level === 3 ? 'text-2xl' : 'text-xl'
+      }`}
+      {...rest}
+    />
+  );
+};
 
 export const HeaderBlock: FC<DataComponent & HeaderProps> = ({
   data,
@@ -29,19 +47,10 @@ export const HeaderBlock: FC<DataComponent & HeaderProps> = ({
   const { isPublished } = useAnnotationLink();
 
   if (isPublished) {
-    // The title of the page is the only level 1 header
-    const level = Math.max(settings.level, 2);
-    const Component = `h${level}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
     return (
-      <Component
-        className={`text-balance font-serif leading-tight ${
-          level === 2 ? 'text-[32px]' : level === 3 ? 'text-2xl' : 'text-xl'
-        }`}
-        style={style}
-        {...rest}
-      >
+      <PublishedHeader {...rest} level={settings.level} style={style}>
         {decode(data?.content ?? '')}
-      </Component>
+      </PublishedHeader>
     );
   }
 

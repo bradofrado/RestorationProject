@@ -62,6 +62,10 @@ describe('toInline', () => {
     ]);
   });
 
+  it('shows old line breaks as spaces, as browsers do', () => {
+    expect(toInline('One\r\ntwo\nthree')).toEqual([text('One two three')]);
+  });
+
   it('decodes text and keeps bold words', () => {
     expect(toInline('This &amp; <b>that</b> too')).toEqual([
       text('This & '),

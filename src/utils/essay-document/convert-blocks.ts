@@ -44,8 +44,11 @@ const parseCitation = (raw: string): Inline | null => {
   };
 };
 
+/** Browsers show a line break in the old text as a space. New ones are real. */
+const fixSpaces = (text: string) => text.replace(/[\t\r\n]+/g, ' ');
+
 const toText = (text: string): Inline[] =>
-  text ? [{ type: 'text', text, styles: {} }] : [];
+  text ? [{ type: 'text', text: fixSpaces(text), styles: {} }] : [];
 
 /** Text that can have bold words and citations */
 export const toInline = (text: string): Inline[] => {
@@ -65,7 +68,7 @@ export const toInline = (text: string): Inline[] => {
       continue;
     }
     const last = out[out.length - 1];
-    const value = decode(part);
+    const value = fixSpaces(decode(part));
     if (last?.type === 'text' && !!last.styles.bold === bold) {
       last.text += value;
     } else {
