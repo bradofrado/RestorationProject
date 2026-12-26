@@ -97,7 +97,7 @@ export const translatePrismaToTimelineCategory = (
   );
 };
 
-const parseLinks = (links: string): Annotation[] => {
+export const parseLinks = (links: string): Annotation[] => {
   const result = jsonParse(z.array(annotationSchema)).safeParse(links);
 
   if (!result.success) {

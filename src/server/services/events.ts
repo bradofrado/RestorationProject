@@ -1,6 +1,7 @@
 import { type Prisma } from '@prisma/client';
 import { translatePrismaToTimelineItem } from '~/server/dao/categoriesDAO';
-import { type Db, inTransaction } from '~/server/db';
+import { recordChange } from '~/server/changes';
+import { type Db } from '~/server/db';
 import { isWebLink } from '~/utils/essay-document/schema';
 import {
   getDateType,
@@ -104,7 +105,9 @@ export const createEvent = async ({
   checkLinks(event.links);
 
   const { date, endDate, links, topicIds, ...rest } = event;
-  return await inTransaction(db, async (tx) => {
+  const options = { db, action: 'event.create' };
+  const { result } = await recordChange(actor, options, async (scope) => {
+    const { tx } = scope;
     await checkTopics(tx, topicIds);
     const item = await tx.timelineItem.create({
       data: {
@@ -116,8 +119,10 @@ export const createEvent = async ({
       },
       ...TimelineItemArgs,
     });
+    scope.trackNew('event', item.id);
     return translatePrismaToTimelineItem(item, true);
   });
+  return result;
 };
 
 /** Changes only the given fields, unless someone changed the event since */
@@ -131,7 +136,10 @@ export const updateEvent = async ({
   // Only when they change, so that an old bad link does not block other edits
   if (links) checkLinks(links);
 
-  return await inTransaction(db, async (tx) => {
+  const options = { db, action: 'event.update' };
+  const { result } = await recordChange(actor, options, async (scope) => {
+    const { tx } = scope;
+    await scope.track('event', id);
     const stored = await tx.timelineItem.findFirst({
       where: { id, isDeleted: false },
     });
@@ -176,6 +184,7 @@ export const updateEvent = async ({
     });
     return translatePrismaToTimelineItem(item, true);
   });
+  return result;
 };
 
 export const deleteEvent = async ({
@@ -184,9 +193,12 @@ export const deleteEvent = async ({
   id,
 }: EventRequest & { id: number }) => {
   requireEditor(actor);
-  const { count } = await db.timelineItem.updateMany({
-    where: { id, isDeleted: false },
-    data: { isDeleted: true, version: { increment: 1 } },
+  await recordChange(actor, { db, action: 'event.delete' }, async (scope) => {
+    await scope.track('event', id);
+    const { count } = await scope.tx.timelineItem.updateMany({
+      where: { id, isDeleted: false },
+      data: { isDeleted: true, version: { increment: 1 } },
+    });
+    if (!count) throw createNotFound();
   });
-  if (!count) throw createNotFound();
 };
