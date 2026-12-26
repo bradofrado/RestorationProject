@@ -1,5 +1,4 @@
 /** @jest-environment node */
-import argon from 'argon2';
 import { MainLogger } from '~/server/api/logs';
 import { authRouter } from '~/server/api/routers/auth';
 import { authOptions } from '~/server/auth';
@@ -10,6 +9,11 @@ jest.mock('src/server/db', () => ({
   prisma: { user: { findFirst: () => mockFindFirst() as unknown } },
 }));
 jest.mock('src/env.mjs', () => ({ env: { NODE_ENV: 'test' } }));
+// CI does not build argon2's native part
+jest.mock('argon2', () => ({
+  hash: () => Promise.resolve('hashed'),
+  verify: () => Promise.resolve(true),
+}));
 // superjson only ships as an ES module, which Jest does not transform
 jest.mock('superjson', () => ({
   serialize: (x: unknown) => x,
@@ -57,10 +61,7 @@ it('logs that a signup happened, without what the person typed', async () => {
 });
 
 it('prints nothing when someone logs in', async () => {
-  mockFindFirst.mockResolvedValue({
-    ...user,
-    password: await argon.hash(input.password),
-  });
+  mockFindFirst.mockResolvedValue({ ...user, password: 'hashed' });
   const { authorize } = (
     authOptions.providers[0] as unknown as {
       options: { authorize: (credentials: object) => Promise<unknown> };
