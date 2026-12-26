@@ -1,17 +1,27 @@
 import { type Metadata, type NextPage } from 'next';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { getServerAuthSession } from '~/server/auth';
 import { getCategories } from '~/server/dao/categoriesDAO';
-import { getPage, getPages } from '~/server/dao/pageDAO';
+import { findPage, getPages } from '~/server/dao/pageDAO';
 import { prisma } from '~/server/db';
+import { canEdit } from '~/utils/can-edit';
 import { RenderPage } from '~/utils/components/event-page/render-page';
 
 interface EssayPageProps {
   params: Promise<{ pageId: string }>;
 }
 
-const loadPage = cache((pageId: string) =>
-  getPage({ db: prisma, input: pageId })
-);
+/** Editors can also open an essay that is not published, to preview it */
+const loadPage = cache(async (pageId: string) => {
+  const session = await getServerAuthSession();
+  const page = await findPage({
+    db: prisma,
+    input: pageId,
+    isPublished: canEdit(session) ? undefined : true,
+  });
+  return page ?? notFound();
+});
 
 export const generateMetadata = async ({
   params,
