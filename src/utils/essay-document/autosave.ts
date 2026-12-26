@@ -72,7 +72,36 @@ export const createAutosave = <T>({
     return status;
   };
 
+  /**
+   * Saves everything, then runs an action on the saved revision. Gives undefined
+   * when that is not possible, and `onStatus` then tells why.
+   */
+  const withSaved = async <R>(
+    action: (revision: number) => Promise<R>
+  ): Promise<R | undefined> => {
+    for (;;) {
+      let saved = await flush();
+      // Typing continued during the save
+      while (saved.type === 'unsaved') saved = await flush();
+      if (saved.type !== 'saved') return undefined;
+
+      const used = revision;
+      try {
+        return await action(used);
+      } catch (error) {
+        if (!(error instanceof ConflictError)) throw error;
+        // It can also be this page that saved a newer revision during the action
+        await flush();
+        if (revision === used) {
+          if (status.type === 'saved') setStatus({ type: 'conflict' });
+          return undefined;
+        }
+      }
+    }
+  };
+
   return {
+    withSaved,
     change: (getValue: () => T) => {
       pending = { getValue };
       if (status.type === 'conflict') return;

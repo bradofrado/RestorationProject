@@ -62,6 +62,10 @@ describe('toInline', () => {
     ]);
   });
 
+  it('shows old line breaks as spaces, as browsers do', () => {
+    expect(toInline('One\r\ntwo\nthree')).toEqual([text('One two three')]);
+  });
+
   it('decodes text and keeps bold words', () => {
     expect(toInline('This &amp; <b>that</b> too')).toEqual([
       text('This & '),
@@ -172,6 +176,23 @@ describe('compareEssay', () => {
     ['Footnotes', '', { title: 'Footnotes', headerLevel: 2 }],
   ]);
   const document = convertBlocks(page.settings);
+
+  it('allows repaired links, but still finds a difference after one', () => {
+    const page = createPage([
+      ['Paragraph', 'A[https://a.com/?x=1&amp;amp;amp;seq=5]'],
+      ['Paragraph', 'B[https://a.com/b]'],
+    ]);
+    const [first, second] = convertBlocks(page.settings);
+    expect(first).toMatchObject({
+      content: [text('A'), footnote('https://a.com/?x=1&seq=5')],
+    });
+    expect(compareEssay(page, [first!, second!], [])).toEqual([]);
+
+    const [other] = convert(['Paragraph', 'B[https://a.com/c]']);
+    expect(compareEssay(page, [first!, other!], []).join()).toContain(
+      'footnotes, line 2'
+    );
+  });
 
   it('finds no differences after converting', () => {
     expect(compareEssay(page, document, categories)).toEqual([]);

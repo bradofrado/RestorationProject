@@ -138,6 +138,10 @@ const useSettingsBlock = (editor: EssayEditorInstance) => {
   return [block, () => setId(undefined)] as const;
 };
 
+/** The bar with the save status, which stays at the top of the window */
+const getBarHeight = () =>
+  document.querySelector<HTMLElement>('[data-essay-bar]')?.offsetHeight ?? 0;
+
 /** The settings of the selected block. BlockNote's toolbar is only for text. */
 export const BlockSettingsPopup = () => {
   const editor = useBlockNoteEditor<
@@ -168,12 +172,12 @@ export const BlockSettingsPopup = () => {
     elements: { reference: reference as unknown as Element | null },
     middleware: [
       offset(8),
-      // Stays in view, below the save status, next to a block taller than it
-      shift({
+      // Stays in view, below the bar, next to a block taller than it
+      shift(() => ({
         crossAxis: true,
-        padding: { top: 72, left: 8, right: 8 },
+        padding: { top: getBarHeight() + 12, left: 8, right: 8 },
         limiter: limitShift(),
-      }),
+      })),
     ],
     whileElementsMounted: autoUpdate,
   });

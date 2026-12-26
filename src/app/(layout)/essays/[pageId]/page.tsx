@@ -3,40 +3,55 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getServerAuthSession } from '~/server/auth';
 import { getCategories } from '~/server/dao/categoriesDAO';
-import { findPage, getPages } from '~/server/dao/pageDAO';
+import { findEssay } from '~/server/dao/essayDAO';
+import { getPages } from '~/server/dao/pageDAO';
 import { prisma } from '~/server/db';
 import { canEdit } from '~/utils/can-edit';
+import { RenderDocument } from '~/utils/components/event-page/render-document';
 import { RenderPage } from '~/utils/components/event-page/render-page';
 
 interface EssayPageProps {
   params: Promise<{ pageId: string }>;
+  searchParams: Promise<{ preview?: string | string[] }>;
 }
 
-/** Editors can also open an essay that is not published, to preview it */
-const loadPage = cache(async (pageId: string) => {
-  const session = await getServerAuthSession();
-  const page = await findPage({
-    db: prisma,
-    input: pageId,
-    isPublished: canEdit(session) ? undefined : true,
-  });
-  return page ?? notFound();
+const loadEssay = cache(async (url: string, isPreview: boolean) => {
+  const isEditor = canEdit(await getServerAuthSession());
+  return (
+    (await findEssay({ db: prisma, url, isEditor, isPreview })) ?? notFound()
+  );
 });
 
-export const generateMetadata = async ({
-  params,
-}: EssayPageProps): Promise<Metadata> => {
-  const { title, description } = await loadPage((await params).pageId);
+const loadFromProps = async ({ params, searchParams }: EssayPageProps) =>
+  loadEssay((await params).pageId, (await searchParams).preview !== undefined);
+
+export const generateMetadata = async (
+  props: EssayPageProps
+): Promise<Metadata> => {
+  const { title, description } = (await loadFromProps(props)).page;
   return { title, description };
 };
 
-const EssayPage: NextPage<EssayPageProps> = async ({ params }) => {
-  const [page, categories] = await Promise.all([
-    loadPage((await params).pageId),
+const EssayPage: NextPage<EssayPageProps> = async (props) => {
+  const [{ page, isDraft, blocks, oldPage }, categories] = await Promise.all([
+    loadFromProps(props),
     getCategories(prisma),
   ]);
 
-  return <RenderPage page={page} categories={categories} />;
+  return (
+    <>
+      {isDraft && (
+        <p role="status" className="bg-tint px-gutter py-3 text-center text-sm">
+          This is a draft. Readers cannot see it.
+        </p>
+      )}
+      {blocks ? (
+        <RenderDocument page={page} blocks={blocks} categories={categories} />
+      ) : (
+        <RenderPage page={oldPage} categories={categories} />
+      )}
+    </>
+  );
 };
 
 export const generateStaticParams = async () => {

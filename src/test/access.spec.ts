@@ -71,6 +71,19 @@ describe.each([
     ).rejects.toMatchObject(error);
   });
 
+  it('cannot publish, create or change an essay', async () => {
+    const details = { title: 'Title', description: '', url: 'url' };
+    const calls = [
+      caller.publishEssay({ pageId: '1', revision: 0 }),
+      caller.unpublishEssay('1'),
+      caller.createEssay(details),
+      caller.updateEssayDetails({ pageId: '1', details }),
+    ];
+    for (const call of await Promise.allSettled(calls)) {
+      expect(call).toMatchObject({ reason: { code: 'UNAUTHORIZED' } });
+    }
+  });
+
   it('cannot upload', async () => {
     jest.mocked(getServerAuthSession).mockResolvedValue(session);
     const response = await POST(createUpload());

@@ -1,14 +1,17 @@
-import { type Metadata, type NextPage } from 'next';
-import { Suspense } from 'react';
-import { EssayDrafts } from '~/utils/components/essay-editor/essay-drafts';
-import { requireRole } from '~/utils/components/page/protected-routes-hoc';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'New essay editor' };
-
-const EditEssaysNextPage: NextPage = requireRole('edit')(() => (
-  <Suspense>
-    <EssayDrafts />
-  </Suspense>
-));
+/** Where the new editor was while it was being tested */
+const EditEssaysNextPage = async ({
+  searchParams,
+}: {
+  searchParams: Promise<{ id?: string | string[] }>;
+}) => {
+  const { id } = await searchParams;
+  redirect(
+    typeof id === 'string'
+      ? `/edit/essays?id=${encodeURIComponent(id)}`
+      : '/edit/essays'
+  );
+};
 
 export default EditEssaysNextPage;

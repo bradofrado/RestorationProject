@@ -80,4 +80,40 @@ describe('createAutosave', () => {
     await jest.advanceTimersByTimeAsync(5000);
     expect(save).toHaveBeenCalledTimes(1);
   });
+
+  describe('withSaved', () => {
+    it('saves first, then uses the new revision', async () => {
+      const { autosave, save } = setup(next);
+      autosave.change(() => 'a');
+      const action = jest.fn((revision: number) => Promise.resolve(revision));
+      expect(await autosave.withSaved(action)).toBe(1);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing when the save fails', async () => {
+      const { autosave } = setup(() => Promise.reject(new Error('Offline')));
+      autosave.change(() => 'a');
+      const action = jest.fn();
+      expect(await autosave.withSaved(action)).toBeUndefined();
+      expect(action).not.toHaveBeenCalled();
+    });
+
+    it('tries again when this page saved something newer meanwhile', async () => {
+      const { autosave } = setup(next);
+      const action = jest.fn((revision: number) => {
+        if (revision > 0) return Promise.resolve(revision);
+        autosave.change(() => 'typed during the action');
+        return Promise.reject(new ConflictError());
+      });
+      expect(await autosave.withSaved(action)).toBe(1);
+      expect(action).toHaveBeenCalledTimes(2);
+    });
+
+    it('reports a change made somewhere else', async () => {
+      const { autosave, statuses } = setup(next);
+      const conflict = () => Promise.reject(new ConflictError());
+      expect(await autosave.withSaved(conflict)).toBeUndefined();
+      expect(statuses).toEqual(['conflict']);
+    });
+  });
 });
