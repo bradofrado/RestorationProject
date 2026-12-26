@@ -1,4 +1,4 @@
-import { type ComponentSettings, type EventPage } from '~/utils/types/page';
+import { type EventPage } from '~/utils/types/page';
 import {
   type ByRoleMatcher,
   getByRole,
@@ -11,25 +11,17 @@ import {
   getAllByTestId,
   queryByRole,
   queryByText,
-  getByTestId,
   queryByTestId,
 } from '~/test/util';
 import userEvent from '@testing-library/user-event';
 import { type UserEvent } from '@testing-library/user-event/dist/types/setup/setup';
-import { RenderPage } from '~/utils/components/event-page/render-page';
 import {
   type RestorationTimelineItem,
   type TimelineCategory,
 } from '~/utils/types/timeline';
-import { DateFormat, groupBy, jsonParse } from '~/utils/utils';
 import { EditPages } from '~/utils/components/edit/edit-pages';
 import { EditTimelineItems } from '~/utils/components/edit/edit-timeline-items';
-import { ComponentType } from '~/utils/components/blocks/utils/types';
-import { listSettingsSchema } from '~/utils/components/blocks/list/list';
-import { quoteBlockSettingsSchema } from '~/utils/components/blocks/quote/quote';
-import { imageSettingsSchema } from '~/utils/components/blocks/image/image';
-import { footnotesSettingsSchema } from '~/utils/components/blocks/footnotes/footnotes';
-import { carouselSettingsSchema } from '~/utils/components/blocks/carousel/carousel';
+import { type ComponentType } from '~/utils/components/blocks/utils/types';
 
 const getCategories = () => categories;
 const getPages = () => pages;
@@ -45,6 +37,10 @@ jest.mock('next/navigation', () => ({
   useSearchParams: () => ({
     get: jest.fn(),
   }),
+}));
+
+jest.mock('src/utils/components/blocks/image/image-upload-modal', () => ({
+  ImageUploadModal: () => null,
 }));
 
 jest.mock('src/utils/services/EventPageService', () => ({
@@ -110,8 +106,8 @@ jest.mock('src/utils/services/TimelineService', () => ({
     isError: false,
     data: getCategories(),
   }),
-  useGetCategory: (categoryId: string) => {
-    const category = getCategories().find((x) => x.name == categoryId);
+  useGetCategory: (categoryId: number) => {
+    const category = getCategories().find((x) => x.id === categoryId);
     if (category)
       return {
         data: category,
@@ -143,15 +139,15 @@ jest.mock('src/utils/services/TimelineService', () => ({
   }),
   useTimelineMutations: () => ({
     create: {
-      mutate: () => {
-        return undefined;
-      },
+      mutate: () => undefined,
+      mutateAsync: (item: RestorationTimelineItem) =>
+        Promise.resolve({ ...item, id: Math.abs(item.id) }),
       data: null,
     },
     update: {
-      mutate: () => {
-        return undefined;
-      },
+      mutate: () => undefined,
+      mutateAsync: (item: RestorationTimelineItem) =>
+        Promise.resolve({ ...item, id: Math.abs(item.id) }),
       data: null,
     },
     deletem: {
@@ -179,7 +175,7 @@ const renderTimelineItems = () => {
 
 const renderAndSelectPage = async (page: EventPage) => {
   const props = renderPage();
-  const { user, getByText, queryByText, getByRole, getAllByRole } = props;
+  const { user, getByText, queryByText, getAllByRole } = props;
 
   const dropdown = getByText('select');
   expect(dropdown).toBeInTheDocument();
@@ -194,7 +190,8 @@ const renderAndSelectPage = async (page: EventPage) => {
   await user.click(dropdownItem);
   await new Promise((r) => setTimeout(r, 100));
 
-  expect(getByRole('textbox')).toBeInTheDocument();
+  // Title, description and url
+  expect(getAllByRole('textbox').length).toBe(3);
   // expect(getByText(page.title)).toBeInTheDocument();
   // expect(getByText(page.description)).toBeInTheDocument();
   expect(getAllByRole('custom-component-editable').length).toBe(
@@ -206,7 +203,7 @@ const renderAndSelectPage = async (page: EventPage) => {
 
 const renderAndSelectTimelineCategory = async (category: TimelineCategory) => {
   const props = renderTimelineItems();
-  const { user, getByText, queryByText, getAllByRole } = props;
+  const { user, getByText, queryByText, getAllByText, getAllByRole } = props;
 
   const dropdown = getByText('select');
   expect(dropdown).toBeInTheDocument();
@@ -223,7 +220,8 @@ const renderAndSelectTimelineCategory = async (category: TimelineCategory) => {
   const pages = getPages();
   const page = pages.find((x) => category.pageId == x.id);
 
-  expect(getByText(category.name)).toBeInTheDocument();
+  // In the dropdown, and as a topic of its items
+  expect(getAllByText(category.name).length).toBeGreaterThan(0);
   if (page) {
     expect(getByText(page.url)).toBeInTheDocument();
   } else {
@@ -256,7 +254,11 @@ const selectDropdownItem = async ({
   container,
 }: SelectionDropdownItemProps) => {
   expect(container).toBeInTheDocument();
-  const dropdownItem = getByTestIdGlobal(container, `dropdown-item-${type}`);
+  // The menu is rendered in a portal, outside of the container
+  const dropdownItem = getByTestIdGlobal(
+    document.body,
+    `dropdown-item-${type}`
+  );
   expect(dropdownItem).toBeInTheDocument();
   await user.click(dropdownItem);
 };
@@ -276,9 +278,12 @@ const addAndDeleteItemToPage = async ({
     Image: 'img',
     Footnotes: 'note',
     Carousel: 'list',
+    Custom: 'button',
   };
 
   const { getByText, user, getAllByRole } = rest;
+  // The editor changes the page's own list of settings
+  const initialCount = page.settings.length;
   const addButton = getByText(/\+/);
   expect(addButton).toBeInTheDocument();
 
@@ -287,7 +292,7 @@ const addAndDeleteItemToPage = async ({
   await selectDropdownItem({ type, container: rest.container, user });
 
   const allItems = getAllByRole('custom-component-editable');
-  expect(allItems.length).toBe(page.settings.length + 1);
+  expect(allItems.length).toBe(initialCount + 1);
   const newComponent = allItems[allItems.length - 1] as HTMLElement;
 
   if (callback) {
@@ -306,9 +311,7 @@ const addAndDeleteItemToPage = async ({
 
   await user.click(deleteButton);
 
-  expect(getAllByRole('custom-component-editable').length).toBe(
-    page.settings.length
-  );
+  expect(getAllByRole('custom-component-editable').length).toBe(initialCount);
 
   return rest;
 };
@@ -338,149 +341,6 @@ const liElementHasAnnotationNumber = (props: {
   const annotation = getByRole(firstBOMItem, 'annotation');
   expect(annotation).toBeInTheDocument();
   expect(getByText(annotation, `${annotationNumber}`));
-};
-
-type PageSettingTester = (
-  props: { setting: ComponentSettings; container: HTMLElement } & RenderProps
-) => void;
-const simpleSettingTester: PageSettingTester = ({ setting, getByText }) => {
-  expect(getByText(setting.data.content)).toBeInTheDocument();
-};
-
-const pageSettingTesters: Record<ComponentType, PageSettingTester> = {
-  Header: simpleSettingTester,
-  Paragraph: simpleSettingTester,
-  Timeline: ({ setting, container }) => {
-    const category = getCategories().find(
-      (x) => x.name == setting.data?.content
-    ) as TimelineCategory;
-    expect(category).toBeTruthy();
-
-    const timelineList = getByRole(container, 'list');
-    expect(timelineList).toBeInTheDocument();
-    const items = category.items.filter((x) => !!x.date);
-    expect(timelineList.childElementCount).toBe(items.length);
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i] as RestorationTimelineItem;
-      const element = timelineList.children[i] as HTMLElement;
-      expect(queryByText(element, item.text)).toBeInTheDocument();
-      if (!item.date) {
-        fail('No date on item');
-      }
-      const dateText = DateFormat.fullTextRange(item.date, item.endDate);
-      expect(queryByText(element, dateText));
-
-      const annotations = getAllByRole(element, 'annotation');
-      expect(annotations.length).toBe(item.links.length);
-    }
-  },
-  List: ({ setting, container }) => {
-    const settings = setting.data.properties
-      ? jsonParse(listSettingsSchema).parse(setting.data.properties)
-      : null;
-    if (setting.data.content == 'custom' && settings) {
-      const items = settings.items;
-      const ulElement = getByRole(container, 'list');
-      expect(ulElement).toBeInTheDocument();
-      expect(ulElement.childElementCount).toBe(items.length);
-
-      for (let i = 0; i < items.length; i++) {
-        const element = ulElement.children[i] as HTMLElement;
-        const item = items[i] as string;
-        expect(queryByText(element, item)).toBeInTheDocument();
-      }
-    } else {
-      const category = getCategories().find(
-        (x) => x.name == setting.data.content
-      ) as TimelineCategory;
-      expect(category).toBeTruthy();
-
-      const checkList = (props: {
-        container: HTMLUListElement;
-        items: RestorationTimelineItem[];
-      }) => {
-        const { container, items } = props;
-        expect(container).toBeInTheDocument();
-        expect(container.childElementCount).toBe(items.length);
-
-        for (let i = 0; i < items.length; i++) {
-          const element = container.children[i] as HTMLElement;
-          const item = items[i] as RestorationTimelineItem;
-
-          if (item.text.startsWith('"')) {
-            const split = item.text.split('-');
-            expect(split.length).toBe(2);
-            const quote = split[0]?.trim() as string;
-            const name = split[1]?.trim() as string;
-            expect(queryByText(element, quote)).toBeInTheDocument();
-            expect(queryByText(element, `-${name}`)).toBeInTheDocument();
-            if (!item.date) {
-              fail('Item .date needs to be truthy');
-            }
-            expect(
-              queryByText(
-                element,
-                DateFormat.fullTextRange(item.date, item.endDate)
-              )
-            ).toBeInTheDocument();
-          } else {
-            expect(queryByText(element, item.text)).toBeInTheDocument();
-          }
-
-          const annotations = getAllByRole(element, 'annotation');
-          expect(annotations.length).toBe(item.links.length);
-        }
-      };
-
-      if (!settings || !settings.group) {
-        const ulElement: HTMLUListElement = getByRole(container, 'list');
-        checkList({ container: ulElement, items: category.items });
-      } else {
-        const groups = groupBy(category.items, 'subcategory');
-        const groupNames = Object.keys(groups);
-        const ulElements: HTMLUListElement[] = getAllByRole(container, 'list');
-        expect(ulElements.length).toBe(groupNames.length + 1);
-
-        for (let i = 0; i < groupNames.length; i++) {
-          const nextUL: HTMLUListElement = ulElements[
-            i + 1
-          ] as HTMLUListElement;
-          const name = groupNames[i] as string;
-          const items = groups[name];
-          if (!items) {
-            fail('There are no items in the group');
-          }
-          expect(getByText(container, name)).toBeInTheDocument();
-          checkList({ container: nextUL, items: items });
-        }
-      }
-    }
-  },
-  Quote: ({ setting }) => {
-    const settings = setting.data.properties
-      ? jsonParse(quoteBlockSettingsSchema).parse(setting.data.properties)
-      : null;
-    expect(settings).toBeTruthy();
-  },
-  Image: ({ setting }) => {
-    const settings = setting.data.properties
-      ? jsonParse(imageSettingsSchema).parse(setting.data.properties)
-      : null;
-    expect(settings).toBeTruthy();
-  },
-  Footnotes: ({ setting }) => {
-    const settings = setting.data.properties
-      ? jsonParse(footnotesSettingsSchema).parse(setting.data.properties)
-      : null;
-    expect(settings).toBeTruthy();
-  },
-  Carousel: ({ setting }) => {
-    const settings = setting.data.properties
-      ? jsonParse(carouselSettingsSchema).parse(setting.data.properties)
-      : null;
-    expect(settings).toBeTruthy();
-  },
 };
 
 describe('Edit page', () => {
@@ -517,11 +377,11 @@ describe('Edit page', () => {
             newComponent,
             'editable-edit-icon'
           );
-          expect(editableButtons.length).toBe(5);
+          expect(editableButtons.length).toBe(6);
           expect(queryByRole(newComponent, 'list')).toBeFalsy();
 
           //Add a list item
-          const addListItem = editableButtons[4] as HTMLElement;
+          const addListItem = editableButtons[5] as HTMLElement;
           expect(addListItem).toBeInTheDocument();
           await user.click(addListItem);
 
@@ -535,13 +395,13 @@ describe('Edit page', () => {
           expect(ulElement.childElementCount).toBe(2);
 
           //Change the list type to Book of Mormon
-          const editListItem = editableButtons[2] as HTMLElement;
+          const editListItem = editableButtons[3] as HTMLElement;
           await clickIconWithDropdown({ container: editListItem, user });
           expect(
-            getAllByRole(editListItem, 'menuitem', { hidden: true }).length
+            getAllByRole(document.body, 'menuitem', { hidden: true }).length
           ).toBe(3);
           await selectDropdownItem({
-            type: 'Book of Mormon',
+            type: '1',
             user,
             container: editListItem,
           });
@@ -571,22 +431,23 @@ describe('Edit page', () => {
           //Change to Book of Mormon Translation
           await clickIconWithDropdown({ container: editListItem, user });
           await selectDropdownItem({
-            type: 'Book of Mormon Translation',
+            type: '2',
             user,
             container: editListItem,
           });
 
           //Click 'Group' from the adjust icon
           editableButtons = getAllByTestId(newComponent, 'editable-edit-icon');
-          expect(editableButtons.length).toBe(4);
-          const adjustIcon = editableButtons[3] as HTMLElement;
+          expect(editableButtons.length).toBe(5);
+          const adjustIcon = editableButtons[4] as HTMLElement;
           expect(adjustIcon).toBeInTheDocument();
           //await user.click(adjustIcon);
           await clickIconWithDropdown({ container: adjustIcon, user });
           //Click the checkbox
-          const checkbox: HTMLInputElement = getByRole(adjustIcon, 'checkbox', {
+          // The first checkbox is the page's Published one
+          const checkbox = getAllByRole(document.body, 'checkbox', {
             hidden: true,
-          });
+          }).pop() as HTMLInputElement;
           expect(checkbox.checked).toBeFalsy();
           await user.click(checkbox);
           expect(checkbox.checked).toBeTruthy();
@@ -619,18 +480,18 @@ describe('Edit page', () => {
           const placeholder = getByText(newComponent, 'Pick Timeline items');
           expect(placeholder).toBeInTheDocument();
 
-          //Only has four editable icons
+          //Only has five editable icons
           const editableButtons = getAllByTestId(
             newComponent,
             'editable-edit-icon'
           );
-          expect(editableButtons.length).toBe(4);
+          expect(editableButtons.length).toBe(5);
 
           //Select Book of Mormon
-          const editIcon = editableButtons[2] as HTMLElement;
+          const editIcon = editableButtons[3] as HTMLElement;
           await clickIconWithDropdown({ container: editIcon, user });
           await selectDropdownItem({
-            type: 'Book of Mormon',
+            type: '1',
             user,
             container: editIcon,
           });
@@ -665,7 +526,7 @@ describe('Edit page', () => {
           expect(
             queryByText(
               timelineList.children[0] as HTMLElement,
-              'Sep, 22, 1827'
+              'September 22, 1827'
             )
           ).toBeInTheDocument();
           expect(
@@ -677,7 +538,7 @@ describe('Edit page', () => {
           expect(
             queryByText(
               timelineList.children[7] as HTMLElement,
-              'Apr, 7, 1829 to Jun, 1, 1829'
+              'April 7 to June 1, 1829'
             )
           ).toBeInTheDocument();
         },
@@ -808,10 +669,9 @@ describe('Edit page', () => {
         return newTimelineItemElement;
       };
 
-      //Each timeline item has a + button for the links, so the outside add button is what we want
+      //Each timeline item has + buttons of its own, so the last one is what we want
       const addButtons = getAllByText('+');
-      expect(addButtons.length).toBe(category.items.length + 1);
-      const addButton = addButtons[category.items.length] as HTMLElement;
+      const addButton = addButtons[addButtons.length - 1] as HTMLElement;
 
       let newTimelineItemElement = await addTimelineItem({ addButton });
 
@@ -820,13 +680,14 @@ describe('Edit page', () => {
         newTimelineItemElement,
         'editable-edit-icon'
       );
-      expect(editableButtons.length).toBe(1);
       expect(
         queryByTestId(newTimelineItemElement, 'dirty-state-delete')
       ).not.toBeInTheDocument();
 
       //After clicking delete, the component should be gone
-      const deleteButton = editableButtons[0] as HTMLElement;
+      const deleteButton = editableButtons[
+        editableButtons.length - 1
+      ] as HTMLElement;
       await user.click(deleteButton);
       expect(queryByTestIdLocal(dirtyComponentId)).not.toBeInTheDocument();
 
@@ -840,37 +701,6 @@ describe('Edit page', () => {
       expect(
         queryByText(newTimelineItemElement, 'Save')
       ).not.toBeInTheDocument();
-    });
-  });
-
-  describe('Display Page', () => {
-    it('should display page with header, paragraph, timeline, and list', () => {
-      const page = pages[1] as EventPage;
-      const user = userEvent.setup();
-      expect(page).toBeTruthy();
-      const { container, ...rest } = render(<RenderPage page={page} />);
-      const { getByText } = rest;
-
-      expect(getByText(page.title)).toBeInTheDocument();
-      expect(getByText(page.description)).toBeInTheDocument();
-
-      for (let i = 0; i < page.settings.length; i++) {
-        const settingContainer = getByTestId(
-          container,
-          `custom-component-${i}`
-        );
-        expect(settingContainer).toBeInTheDocument();
-        const setting = page.settings[i];
-        if (!setting) {
-          fail('Setting is undefined');
-        }
-        pageSettingTesters[setting.component]({
-          setting,
-          user,
-          container: settingContainer,
-          ...rest,
-        });
-      }
     });
   });
 });

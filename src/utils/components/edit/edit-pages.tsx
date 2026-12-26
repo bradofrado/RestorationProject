@@ -414,7 +414,6 @@ const EditablePage = ({
     <>
       <RenderBlocks
         isNew={isNew}
-        editable
         onReorder={onReorder}
         items={settings.map((editable: ComponentSettings, index: number) => ({
           id: editable.id,

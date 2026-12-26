@@ -6,7 +6,8 @@ import { type DataComponent } from '../utils/types';
 import { useGetCategory } from '~/utils/services/TimelineService';
 import { useParseSettings } from '../utils/parse-settings';
 import { Placeholder } from '../utils/placeholder';
-import { setStyleFromSettings } from '~/utils/utils';
+import { selectItems } from '~/utils/timeline-items';
+import { useBlockStyle } from '../utils/use-block-style';
 import CondensedTimeline from '../../Timeline/CondensedTimeline';
 import { type FC } from 'react';
 import z from 'zod';
@@ -22,23 +23,18 @@ export const TimelineBlock: FC<DataComponent> = ({ data, className }) => {
     timelineBlockSettingsSchema,
     { dotColor: '#ad643a' }
   );
+  const style = useBlockStyle(settings);
   const query = useGetCategory(Number(data?.content));
 
   if (query.isLoading || query.isError) {
     return <Placeholder>Pick Timeline items</Placeholder>;
   }
 
-  const items = query.data.items.filter((item) =>
-    settings.timelineItemIds ? settings.timelineItemIds.includes(item.id) : true
-  );
+  const items = selectItems(query.data.items, settings.timelineItemIds);
 
   return (
-    <div style={setStyleFromSettings(settings)}>
-      <CondensedTimeline
-        items={items}
-        className={className}
-        color={settings.dotColor}
-      />
+    <div style={style}>
+      <CondensedTimeline items={items} className={className} />
     </div>
   );
 };

@@ -20,7 +20,7 @@ export const ImageBlock: FC<DataComponent> = ({ data }) => {
   return (
     <div className="py-2" style={{ height: settings.height }}>
       <img
-        className="mx-auto h-full"
+        className="mx-auto h-full object-contain"
         src={data.content}
         alt={settings.alt ?? ''}
       />

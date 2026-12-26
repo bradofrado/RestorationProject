@@ -5,12 +5,10 @@ import { inlineAnnotationRegex } from './constants';
 import { useAnnotationLink } from '../../event-page/annotation-provider';
 import { useAnnotationComponent } from './annotation-component-provider';
 import { decode } from 'entities';
-import { jsonParse } from '~/utils/utils';
-import {
-  annotationSchema,
-  type Annotation as AnnotationType,
-} from '~/utils/types/annotation';
+import { type Annotation as AnnotationType } from '~/utils/types/annotation';
 import { type AnnotationProps } from '../../Timeline/annotation';
+import { parseInlineAnnotation } from './inline-annotations';
+import { PublishedText } from './published-text';
 
 interface AnnotationMarkdownProps {
   text: string;
@@ -28,10 +26,9 @@ const createMarkdownNodes = (
   {
     regex: inlineAnnotationRegex,
     Replacement: (match, index) => {
-      const result = jsonParse(annotationSchema).safeParse(match[1] || '');
-      const annotation: AnnotationType = result.success
-        ? result.data
-        : { link: match[1] || '' };
+      const annotation = parseInlineAnnotation(match[1] || '') ?? {
+        link: match[1] || '',
+      };
       return (
         <Annotation
           key={index}
@@ -49,6 +46,15 @@ const createMarkdownNodes = (
 ];
 
 export const AnnotationMarkdown: FC<AnnotationMarkdownProps> = ({ text }) => {
+  const { isPublished } = useAnnotationLink();
+  return isPublished ? (
+    <PublishedText text={text} />
+  ) : (
+    <EditableText text={text} />
+  );
+};
+
+const EditableText: FC<AnnotationMarkdownProps> = ({ text }) => {
   const { annotate } = useAnnotationLink();
   const { Annotation } = useAnnotationComponent();
 

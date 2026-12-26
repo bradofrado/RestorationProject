@@ -39,7 +39,7 @@ export const CarouselBlock: FC<DataComponent> = ({ data }) => {
 
   return (
     <>
-      <Carousel className="w-full">
+      <Carousel className="w-full px-14">
         <CarouselContent>
           {settings.images.map(({ url, alt }, index) => (
             <CarouselItem key={index}>

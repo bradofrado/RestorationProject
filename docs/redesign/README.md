@@ -1,6 +1,6 @@
 # Redesign handoff: ink and red
 
-This folder is the spec for redesigning the public pages of Witnesses of the Restoration. It holds documentation and reference files only. Nothing in `src/` has been changed yet.
+This folder is the spec for redesigning the public pages of Witnesses of the Restoration. It holds documentation and reference files only. The redesign has since been built in `src/`.
 
 | Path                      | What it is                                                                           |
 | ------------------------- | ------------------------------------------------------------------------------------ |

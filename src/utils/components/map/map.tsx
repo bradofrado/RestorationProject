@@ -5,7 +5,7 @@ import {
   type RestorationTimelineItem,
   type TimelineCategory,
 } from '~/utils/types/timeline';
-import { TimelineCategoryFilter } from '../Timeline/Timeline';
+import { TimelineCategoryFilter } from './timeline-category-filter';
 import {
   AnnotationLinkProvider,
   useAnnotationLink,
@@ -73,7 +73,7 @@ export const Map: React.FunctionComponent<MapProps> = ({ categories }) => {
 
   return (
     <AnnotationLinkProvider>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="container mx-auto grid grid-cols-4 gap-4 px-4 py-6">
         <EventList
           items={filtered}
           hoveredId={hoveredItem?.id}

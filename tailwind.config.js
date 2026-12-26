@@ -6,9 +6,27 @@ const config = {
       colors: {
         bom: '#F1635C',
         primary: {
-          light: '#c59478',
-          DEFAULT: '#ad643a',
-          dark: '#894219',
+          light: '#7187ad',
+          DEFAULT: '#1b2a41',
+          dark: '#111c2d',
+        },
+        ink: '#1b2a41',
+        // Merged with Tailwind's own red-50 to red-950
+        red: {
+          DEFAULT: '#b3283a',
+          dark: '#7d1a28',
+          light: '#ff9aa4',
+        },
+        grey: '#56606e',
+        rule: '#d3d8df',
+        rail: '#aab4c2',
+        tint: '#edf0f4',
+        track: '#dfe4eb',
+        bar: '#7187ad',
+        band: {
+          text: '#d5dce8',
+          muted: '#c5cede',
+          line: '#8493ab',
         },
         secondary: {
           DEFAULT: '#faf8f2',
@@ -42,6 +60,16 @@ const config = {
         sidebarAccentForeground: 'var(--sidebar-accent-foreground)',
         sidebarBorder: 'var(--sidebar-border)',
         sidebarRing: 'var(--sidebar-ring)',
+      },
+      fontFamily: {
+        sans: ['var(--font-public-sans)', 'Arial', 'sans-serif'],
+        serif: ['var(--font-libre-caslon)', 'Georgia', 'serif'],
+      },
+      maxWidth: {
+        page: '1240px',
+      },
+      padding: {
+        gutter: 'clamp(20px, 5vw, 72px)',
       },
       transitionProperty: {
         width: 'width',
