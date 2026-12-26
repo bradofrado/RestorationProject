@@ -6,7 +6,8 @@ export const authRouter = createTRPCRouter({
   signup: publicProcedure
     .input(signupSchema)
     .mutation(async ({ input, ctx }): Promise<User> => {
-      await ctx.logger.info(`Signup: ${JSON.stringify(input)}`);
+      // Never log the input, because it holds the password
+      await ctx.logger.info('Signup');
       return await signup({ input, db: ctx.prisma });
     }),
 });
