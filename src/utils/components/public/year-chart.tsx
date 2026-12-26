@@ -14,6 +14,8 @@ interface YearChartProps<T> {
   onSelect: (value: T) => void;
   /** Height of the chart in pixels, with a little space above the tallest bar */
   height: number;
+  /** For charts where a year without events has nothing to show */
+  disableEmpty?: boolean;
   className?: string;
 }
 
@@ -23,6 +25,7 @@ export const YearChart = <T extends string | number>({
   selected,
   onSelect,
   height,
+  disableEmpty = false,
   className = '',
 }: YearChartProps<T>) => {
   const largest = Math.max(...bars.map((bar) => bar.count), 1);
@@ -41,6 +44,7 @@ export const YearChart = <T extends string | number>({
             type="button"
             aria-label={`${label}, ${countLabel(count, 'event')}`}
             aria-pressed={value === selected}
+            disabled={disableEmpty && count === 0}
             onClick={() => onSelect(value)}
             className="group flex h-full min-w-0 flex-1 flex-col justify-end px-[clamp(1px,0.25vw,4px)]"
           >

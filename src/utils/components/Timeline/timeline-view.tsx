@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { memo, useMemo } from 'react';
 import {
   countLabel,
   DEFAULT_YEAR,
@@ -17,8 +18,12 @@ import { useQueryState } from '../hooks/query-state';
 import { Band } from '../public/band';
 import { FilterList } from '../public/filter-list';
 import { YearChart, type YearBar } from '../public/year-chart';
+import { useActiveYear } from './use-active-year';
 
 type Year = number | 'later';
+
+/** Room for the chart above the events, the same as `scroll-mt` below */
+const CHART_HEIGHT = 300;
 
 interface TimelineViewProps {
   events: PublicEvent[];
@@ -41,7 +46,11 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
   const [topicParam, setTopic] = useQueryState<number>({ key: 'topic' });
 
   const topic = topics.find(({ id }) => id === topicParam);
-  const topicEvents = events.filter((event) => hasTopic(event, topic?.id));
+  const topicId = topic?.id;
+  const topicEvents = useMemo(
+    () => events.filter((event) => hasTopic(event, topicId)),
+    [events, topicId]
+  );
 
   const range = getYearRange(events);
   const later = getYearRange(
@@ -50,24 +59,37 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
   const years: Year[] = getChartYears(events);
   if (later) years.push('later');
 
+  const groups = useMemo(() => groupByYear(topicEvents), [topicEvents]);
   const getCount = (year: Year) =>
-    topicEvents.filter((event) => toYear(event) === year).length;
+    groups.find((group) => group.year === year)?.events.length ?? 0;
 
-  const getSelected = (): Year | undefined => {
+  const getTarget = (): Year => {
     const requested =
       typeof yearParam === 'number' && yearParam > LAST_CHART_YEAR
         ? 'later'
         : yearParam;
-    if (requested !== undefined && years.includes(requested)) return requested;
+    const isKnown = requested !== undefined && years.includes(requested);
+    const first = groups[0]?.year ?? DEFAULT_YEAR;
+    if (!isKnown && topic) return first;
 
-    const first = topicEvents[0];
-    return first && (topic || !years.includes(DEFAULT_YEAR))
-      ? toYear(first)
-      : DEFAULT_YEAR;
+    // A year without events opens the next one that has some
+    const start = years.indexOf(isKnown ? requested : DEFAULT_YEAR);
+    return (
+      years.slice(Math.max(start, 0)).find((year) => getCount(year) > 0) ??
+      groups[groups.length - 1]?.year ??
+      first
+    );
   };
-  const selected = getSelected();
+  const target = getTarget();
+  const { containerRef, activeYear, scrollToYear, onScroll } = useActiveYear({
+    target,
+    yearParam,
+    topicId,
+  });
+  const selected =
+    groups.find(({ year }) => String(year) === activeYear)?.year ?? target;
 
-  if (!range || selected === undefined) {
+  if (!range) {
     return (
       <Band className="py-9">
         <h1 className="font-serif text-[34px]">Timeline</h1>
@@ -97,31 +119,39 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
     };
   });
 
-  const index = years.indexOf(selected);
-  const hasEvents = (year: Year) => getCount(year) > 0;
-  const earlierYear = years.slice(0, index).reverse().find(hasEvents);
-  const laterYear = years.slice(index + 1).find(hasEvents);
-
-  const shown = topicEvents.filter((event) => toYear(event) === selected);
   const essay = essays.find(({ id }) => id === topic?.pageId);
-  const heading = bars[index]?.label.replace(' to ', '–');
+  const laterLabel = bars[bars.length - 1]?.label.replace(' to ', '–') ?? '';
+
+  const onYear = (year: Year) => {
+    scrollToYear(year);
+    setYear(year);
+    // On phones the events can be below the topics, out of view
+    containerRef.current?.scrollIntoView({ block: 'nearest' });
+  };
 
   const onTopic = (id: number | undefined) => {
     // Keeps the year in the URL, which would otherwise follow the topic
     setYear(selected);
     setTopic(id);
+    // The lower topics can push the start of the events behind the chart
+    const container = containerRef.current;
+    if (container && container.getBoundingClientRect().top < CHART_HEIGHT) {
+      container.scrollIntoView({ block: 'nearest' });
+    }
   };
 
   return (
     <>
-      <Band className="bg-ink pb-5 pt-8 text-white">
+      {/* Stays in view while the page scrolls, unless the window is too short */}
+      <Band className="z-10 bg-ink pb-5 pt-8 text-white [@media(min-height:640px)]:sticky [@media(min-height:640px)]:top-0">
         <h1 className="font-serif text-[34px] leading-[1.15]">
           Timeline, {range.first} to {range.last}
         </h1>
         <YearChart
           bars={bars}
           selected={selected}
-          onSelect={setYear}
+          onSelect={onYear}
+          disableEmpty
           height={120}
           className="mt-5"
         />
@@ -153,34 +183,16 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
                 </Link>
               </p>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4">
-              <h2
-                aria-live="polite"
-                className="font-serif text-5xl leading-[1.1]"
-              >
-                {heading}
-                <span className="sr-only">
-                  , {countLabel(shown.length, 'event')}
-                </span>
-              </h2>
-              <div className="flex gap-2">
-                <StepButton year={earlierYear} onSelect={setYear}>
-                  Earlier
-                </StepButton>
-                <StepButton year={laterYear} onSelect={setYear}>
-                  Later
-                </StepButton>
-              </div>
+            <div
+              ref={containerRef}
+              onScroll={onScroll}
+              role="region"
+              aria-label="Events"
+              tabIndex={0}
+              className="relative -mx-1 h-[max(320px,calc(100dvh-300px))] scroll-mt-[300px] scroll-pt-20 overflow-y-auto px-1 md:h-[max(320px,calc(100dvh-372px))]"
+            >
+              <YearSections groups={groups} laterLabel={laterLabel} />
             </div>
-            {shown.length === 0 && (
-              <p className="border-t border-rule py-6 text-[17px]">
-                Nothing recorded for this topic here. Try a year with a taller
-                bar.
-              </p>
-            )}
-            {shown.map((event) => (
-              <TimelineEvent key={event.id} event={event} />
-            ))}
           </div>
         </div>
       </Band>
@@ -188,22 +200,60 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
   );
 };
 
-interface StepButtonProps {
-  year: Year | undefined;
-  onSelect: (year: Year) => void;
-  children: string;
+interface YearGroup {
+  year: Year;
+  events: PublicEvent[];
 }
 
-const StepButton = ({ year, onSelect, children }: StepButtonProps) => (
-  <button
-    type="button"
-    disabled={year === undefined}
-    onClick={() => year !== undefined && onSelect(year)}
-    className="min-h-[44px] border border-ink px-4 font-medium enabled:hover:bg-tint disabled:border-rule disabled:text-grey"
-  >
-    {children}
-  </button>
-);
+const groupByYear = (events: PublicEvent[]): YearGroup[] => {
+  const groups: YearGroup[] = [];
+  for (const event of events) {
+    const year = toYear(event);
+    const last = groups[groups.length - 1];
+    if (last?.year === year) last.events.push(event);
+    else groups.push({ year, events: [event] });
+  }
+  return groups;
+};
+
+interface YearSectionsProps {
+  groups: YearGroup[];
+  /** The heading of the years that share the last bar */
+  laterLabel: string;
+}
+
+/** Memoized, because scrolling renders the chart again for every new year */
+const YearSections = memo(function YearSections({
+  groups,
+  laterLabel,
+}: YearSectionsProps) {
+  return (
+    <>
+      {groups.map(({ year, events }) => (
+        // The last year fills the container, so that it can reach the top
+        <section
+          key={year}
+          data-year={year}
+          aria-labelledby={`year-${year}`}
+          className="last:min-h-full"
+        >
+          <h2
+            id={`year-${year}`}
+            className="sticky top-0 bg-white pb-4 pt-2 font-serif text-5xl leading-[1.1] md:pt-0"
+          >
+            {year === 'later' ? laterLabel : year}
+            <span className="sr-only">
+              , {countLabel(events.length, 'event')}
+            </span>
+          </h2>
+          {events.map((event) => (
+            <TimelineEvent key={event.id} event={event} />
+          ))}
+        </section>
+      ))}
+    </>
+  );
+});
 
 const TimelineEvent = ({ event }: { event: PublicEvent }) => (
   <article

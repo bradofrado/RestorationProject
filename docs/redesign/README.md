@@ -131,9 +131,9 @@ Compute every number on the server from the database. The numbers in the mockups
 
 - **Chart.** The same bars, 120px tall, plus one last bar for every event after 1845, labeled with the first such year and a plus sign ("1852+"). Tick labels every five years; leave out 1845 so it does not collide with the last label. The bars reflect the chosen topic.
 - **Topics.** A single-choice list with counts. "All topics" is first. It sits on the left on wide screens and above the events in two columns on phones.
-- **Events.** The chosen year as a heading, Earlier and Later buttons, then that year's events. Each shows its date, topics, text, and every source with its note. Earlier and Later skip years with no events for the chosen topic, and are disabled at each end.
-- **State in the URL.** `?year=1827&topic=12`, with `year=later` for the last bar. The repo's `useQueryState` hook does this. The default is 1827 and all topics. When `topic` is present without `year`, open the first year that has an event for it.
-- **Empty state.** Choosing a topic keeps the year. If that year has nothing, show "Nothing recorded for this topic here. Try a year with a taller bar."
+- **Events.** Every year with events, in one scrolling container. This replaces the Earlier and Later buttons in the mockup. Each year's heading sticks to the top while its events scroll by, and the chart highlights that year. Picking a bar scrolls to its year. Each event shows its date, topics, text, and every source with its note.
+- **State in the URL.** `?year=1827&topic=12`, with `year=later` for the last bar. The repo's `useQueryState` hook does this. The default is 1827 and all topics. When `topic` is present without `year`, open the first year that has an event for it. Scrolling updates `year` without adding to the browser history.
+- **Years without events.** They have no section, and their bars cannot be picked. Choosing a topic keeps the year, or opens the next year that has events for that topic.
 - **Link to the essay.** Today a timeline item links to its topic's essay. Keep that: when the chosen topic has a published page, show "Read the essay: {title}" above the events. This is not in the mockup.
 - Ignore the old `condensed`, `filteredCategories` and `selectedIndex` parameters so existing links still open.
 
