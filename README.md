@@ -34,7 +34,7 @@ If you want to contribute to this probject, here is some info about the developm
 
 ### **Getting started**
 
-You need Node 20 and [Docker](https://docs.docker.com/get-started/get-docker/).
+You need Node 26 and [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```sh
 npm install

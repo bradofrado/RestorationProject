@@ -28,7 +28,7 @@ services:
 
   migrate:
     # Keep the Prisma version in step with package-lock.json
-    image: node:20
+    image: node:26
     working_dir: /app
     command: ['npx', '--yes', 'prisma@6.15.0', 'migrate', 'deploy']
     environment:
