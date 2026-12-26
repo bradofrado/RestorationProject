@@ -147,7 +147,7 @@ If a page has no `EssayDocument`, fall back to the old blocks and log a warning.
 
 ## 7. Migration
 
-A script, `scripts/copy-essays.ts`, reads the old tables and writes only to `EssayDocument`. A tested converter is in `convert-blocks.ts`, next to this file.
+A script, `scripts/copy-essays.ts`, reads the old tables and writes only to `EssayDocument`. The converter is in `src/utils/essay-document/convert-blocks.ts`.
 
 1. For each page that is not deleted, take its blocks where `isDeleted` is false, sorted by `order`, then `id`.
 2. Convert them. Stop on an unknown block type instead of skipping it.
