@@ -76,7 +76,19 @@ No visible change, apart from the date fix.
 - `getCategories` is public, but its `includeDeleted` option returns deleted topics to anyone. Require the edit role for that option.
 - Remove full inputs from the log messages. The change log replaces them.
 
-**Tests on a real database.** Add `npm run test:db`, a separate Jest project that runs services against Postgres. It must use a database named `restoration_test` and refuse any other name, because it clears tables. Add a Postgres service and a typecheck step to the GitHub workflow.
+**Integration tests.** Add `npm run test:integration`, modeled on the suite in `plinq` (`apps/web/tests/integration`, start with its README). Each test sends a real request to the site's own route handlers, which use a real Postgres. Later releases add their tests to it, so build it before moving any code, and cover today's event and topic procedures first. Those tests then show that the move changed nothing.
+
+- Use Vitest for this suite only, with its own config. Jest does not load `superjson`, so its tests replace it, and these tests should not. Leave the existing Jest tests alone. The config needs the `~` alias and the automatic JSX runtime, because the routers import a few components.
+- Put tests in `tests/integration/<feature>/*.int.test.ts`, helpers in `support/`, and functions that insert data in `fixtures/`.
+- Call the `GET` and `POST` handlers of `src/app/api/trpc/[trpc]/route.ts` through a tRPC client whose `fetch` runs them in the same process. No server is needed.
+- A helper such as `as('edit')` returns a client signed in with that role. In this release it replaces `getServerAuthSession`. Release 3 changes that one helper to a fake Clerk, and the tests stay as they are.
+- Replace `next/cache` with a fake that records which pages were revalidated, so that tests can check them.
+- Use a database named `restoration_test`, and stop before touching anything if the connected database has another name, because the suite clears tables. Leave out Clerk and other real credentials.
+- Apply the real migrations at the start. Clear the tables before each test and run the files one at a time, because events belong to the whole site and tests would see each other's.
+- `npm run test:integration` starts Postgres with Docker on port 55433, so that it does not collide with the development database or `plinq`. With `INTEGRATION_DB=external` it uses a database that is already running, which is how CI uses it.
+- Add a job for it to the GitHub workflow, with a Postgres service, and add a typecheck step.
+
+Every change to a procedure, route or tool gets tests for what should happen, who is refused and with which message, and that a refusal writes nothing. Set up data with fixtures, act through the API, and check both the answer and the database.
 
 **`CLAUDE.md`.** Add the text in the appendix.
 
@@ -212,6 +224,7 @@ Claude signs people in with OAuth, so the site needs an OAuth provider. NextAuth
 
 - Next 15 needs `src/middleware.ts`. `plinq` is on Next 16, where that file is called `proxy.ts`. Do not protect `/mcp` or `/.well-known/*` there, because they do their own checks.
 - Replace the login and signup pages with Clerk's, at the same addresses, styled to match the site. Keep `/profile`.
+- In the integration tests, replace the sign-in helper with a fake Clerk that keeps users in memory. Test each way that `getViewer()` can link, refuse or create someone.
 - Delete the signup procedure, the credentials login and the unused Discord variables. Keep `next-auth` in the previous release only.
 - Update `.env.example`, `src/env.mjs`, the README and the sample data. `editor@example.com` cannot sign in without a Clerk development instance, so document a test account.
 
@@ -233,6 +246,8 @@ Limit it to admins at first, with one constant that release 5 removes.
 - **Zod:** this repo is on zod 3. The MCP package rejects its schemas, and accepts `zod/v4` from the same package but silently loses every field description. Install zod 4 next to it with `"zod4": "npm:zod@^4.6"` and use it only in `src/server/mcp`. Add a test that `tools/list` includes the field descriptions.
 
 `plinq`'s `apps/web/lib/mcp` is a good reference for the handler, the tool wrapper and finding the client's name.
+
+**Tests.** Integration tests send MCP requests to the `/mcp` handler with the fake Clerk's tokens, and cover every tool for every role. A fake cannot show that Clerk's real tokens work, so also connect Claude by hand before release.
 
 ### Tools
 
@@ -383,15 +398,15 @@ Add `members` and `invites` to `Page`, and `essays EssayMember[]` to `User`.
 
 ## 9. Releases and rollback
 
-| Release | Contains                                  | Needs                  | To undo                                                                                                       |
-| ------- | ----------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
-| 0       | Password logging fix                      |                        | Do not undo                                                                                                   |
-| 1       | Services, dates, versions, database tests |                        | Deploy the previous code                                                                                      |
-| 2       | Change log, history, undo                 | Essay editor release 4 | Deploy release 1. Changes made meanwhile are not recorded.                                                    |
-| 3       | Clerk                                     |                        | Deploy release 2, see section 5                                                                               |
-| 4       | `/mcp` for admins, events only            | 2 and 3                | Deploy release 3                                                                                              |
-| 5       | Suggestions, review, open to everyone     | 4                      | Deploy release 4. Pending suggestions wait.                                                                   |
-| 6       | Essay invites and tools                   | 4                      | Deploy release 5. Everyone with `edit` can edit every essay again, and invited people without it lose access. |
+| Release | Contains                                     | Needs                  | To undo                                                                                                       |
+| ------- | -------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 0       | Password logging fix                         |                        | Do not undo                                                                                                   |
+| 1       | Services, dates, versions, integration tests |                        | Deploy the previous code                                                                                      |
+| 2       | Change log, history, undo                    | Essay editor release 4 | Deploy release 1. Changes made meanwhile are not recorded.                                                    |
+| 3       | Clerk                                        |                        | Deploy release 2, see section 5                                                                               |
+| 4       | `/mcp` for admins, events only               | 2 and 3                | Deploy release 3                                                                                              |
+| 5       | Suggestions, review, open to everyone        | 4                      | Deploy release 4. Pending suggestions wait.                                                                   |
+| 6       | Essay invites and tools                      | 4                      | Deploy release 5. Everyone with `edit` can edit every essay again, and invited people without it lose access. |
 
 Pause after releases 2, 4 and 5 so that the owner can try them.
 
@@ -400,6 +415,8 @@ Pause after releases 2, 4 and 5 so that the owner can try them.
 **Releases 0 to 2**
 
 - [ ] Signing up leaves no password in any log.
+- [ ] `npm run test:integration` runs locally and in CI, and refuses a database that is not `restoration_test`.
+- [ ] Every event, topic and essay write has an integration test for each role, including signed out.
 - [ ] Picking June 5 shows June 5 with the browser set to London, Denver and Honolulu.
 - [ ] Editing only an event's text does not change its stored date.
 - [ ] Two people editing one event cannot overwrite each other.
@@ -426,7 +443,7 @@ Pause after releases 2, 4 and 5 so that the owner can try them.
 - [ ] No tool can publish an essay.
 - [ ] A Claude edit appears in an open editor without losing unsaved typing.
 
-**Every release:** the migration only adds, lint, typecheck and all tests pass, and going back one release was tried on a copy of the database.
+**Every release:** each item above that the API can show has an integration test, the migration only adds, lint, typecheck and all tests pass, and going back one release was tried on a copy of the database.
 
 ## Appendix A: `CLAUDE.md`
 
@@ -452,11 +469,11 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 
 - `npm run compose`: local Postgres with sample data
 - `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`
-- `npm run test:db`: services against a separate test database
+- `npm run test:integration`: requests to the API against a separate test database (`tests/integration/README.md`)
 
 ## Before you finish
 
-Run lint, typecheck and both test commands. Services, permissions and tools need `test:db` tests, including who is refused.
+Run lint, typecheck and both test commands. Any new or changed procedure, route or tool needs integration tests: what should happen, who is refused, and that a refusal writes nothing.
 ```
 
 Mention `recordChange`, `zod4` and the MCP folder only once the release that adds them ships.
@@ -464,6 +481,7 @@ Mention `recordChange`, `zod4` and the MCP folder only once the release that add
 ## Appendix B: what was already checked
 
 - The tables and columns above pass Prisma's validation, and the SQL that Prisma generates only adds. On a scratch Postgres 16 database with the sample data, it ran after the existing migrations.
+- A four-test trial of the integration suite passed with Vitest 5, on `main` at `5a51395` and Postgres 16. It called the real tRPC route: an editor added an event, a `user` and a signed-out visitor were refused with nothing written, and a public query worked. It did not cover Docker, CI, a fake Clerk or `/mcp`.
 - The Clerk and MCP packages install alongside Next 15.5.9 and React 18.3.1.
 - A small MCP handler was called directly, outside Next, with schemas from zod 3, `zod/v4` and zod 4. Only zod 4 listed the tool with its field descriptions.
 - The sample account's password hash is `argon2id`, which Clerk accepts. Real accounts were not checked.
