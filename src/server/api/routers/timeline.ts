@@ -1,52 +1,21 @@
-import { createTRPCRouter, editableProcedure, publicProcedure } from '../trpc';
-import {
-  type RestorationTimelineItem,
-  TimelineCategorySchema,
-  RestorationTimelineItemSchema,
-  type PrismaTimelineItem,
-  type PrismaTimelineCategory,
-  TimelineCategoryArgs,
-  TimelineItemArgs,
-} from '~/utils/types/timeline';
 import { z } from 'zod';
-import { type Prisma } from '@prisma/client';
+import { getCategories, getCategory } from '~/server/dao/categoriesDAO';
+import { websiteActor } from '~/server/services/actor';
 import {
-  getCategories,
-  getCategory,
-  translatePrismaToTimelineCategory,
-  translatePrismaToTimelineItem,
-} from '~/server/dao/categoriesDAO';
-
-function translateTimelineItemToPrisma(
-  input: RestorationTimelineItem
-): Prisma.TimelineItemUncheckedCreateInput;
-function translateTimelineItemToPrisma(
-  input: RestorationTimelineItem,
-  update: true
-): Prisma.TimelineItemUncheckedUpdateInput;
-function translateTimelineItemToPrisma(
-  input: RestorationTimelineItem,
-  update?: boolean
-):
-  | Prisma.TimelineItemUncheckedCreateInput
-  | Prisma.TimelineItemUncheckedUpdateInput {
-  return {
-    date: input.date,
-    endDate: input.endDate,
-    text: input.text,
-    links: JSON.stringify(input.links),
-    subcategory: input.subcategory,
-    categories: input.categories
-      ? update
-        ? { set: input.categories.map((x) => ({ id: x.id })) }
-        : { connect: input.categories.map((x) => ({ id: x.id })) }
-      : undefined,
-    type: input.type,
-    x: input.x,
-    y: input.y,
-    mapImage: input.mapImage,
-  };
-}
+  createEvent,
+  deleteEvent,
+  updateEvent,
+} from '~/server/services/events';
+import {
+  createTopic,
+  setTopicDeleted,
+  updateTopic,
+} from '~/server/services/topics';
+import {
+  RestorationTimelineItemSchema,
+  TimelineCategorySchema,
+} from '~/utils/types/timeline';
+import { createTRPCRouter, editableProcedure, publicProcedure } from '../trpc';
 
 export const timelineRouter = createTRPCRouter({
   getCategory: publicProcedure
@@ -77,20 +46,11 @@ export const timelineRouter = createTRPCRouter({
         ctx.session.user
       );
 
-      const dbCategory: PrismaTimelineCategory =
-        await ctx.prisma.timelineCategory.create({
-          data: {
-            name: input.name,
-            pageId: input.pageId,
-            color: input.color,
-            items: {
-              create: input.items.map((x) => translateTimelineItemToPrisma(x)),
-            },
-          },
-          include: TimelineCategoryArgs.include,
-        });
-
-      return translatePrismaToTimelineCategory(dbCategory);
+      return await createTopic({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        topic: input,
+      });
     }),
   updateCategory: editableProcedure
     .input(TimelineCategorySchema)
@@ -100,23 +60,11 @@ export const timelineRouter = createTRPCRouter({
         ctx.session.user
       );
 
-      const dbCategory: PrismaTimelineCategory =
-        await ctx.prisma.timelineCategory.update({
-          data: {
-            name: input.name,
-            page: {
-              connect: input.pageId ? { id: input.pageId } : undefined,
-              disconnect: input.pageId == null ? true : undefined,
-            },
-            color: input.color,
-          },
-          include: TimelineCategoryArgs.include,
-          where: {
-            id: input.id,
-          },
-        });
-
-      return translatePrismaToTimelineCategory(dbCategory);
+      return await updateTopic({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        topic: input,
+      });
     }),
   deleteCategory: editableProcedure
     .input(
@@ -128,13 +76,10 @@ export const timelineRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(`DeleteCategory: ${input.id}`, ctx.session.user);
 
-      await ctx.prisma.timelineCategory.update({
-        data: {
-          isDeleted: input.isDeleted,
-        },
-        where: {
-          id: input.id,
-        },
+      await setTopicDeleted({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        ...input,
       });
     }),
   createTimeline: editableProcedure
@@ -145,12 +90,11 @@ export const timelineRouter = createTRPCRouter({
         ctx.session.user
       );
 
-      const dbItem: PrismaTimelineItem = await ctx.prisma.timelineItem.create({
-        data: translateTimelineItemToPrisma(input),
-        ...TimelineItemArgs,
+      return await createEvent({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        event: input,
       });
-
-      return translatePrismaToTimelineItem(dbItem);
     }),
   updateTimeline: editableProcedure
     .input(RestorationTimelineItemSchema)
@@ -160,27 +104,21 @@ export const timelineRouter = createTRPCRouter({
         ctx.session.user
       );
 
-      const dbItem: PrismaTimelineItem = await ctx.prisma.timelineItem.update({
-        data: translateTimelineItemToPrisma(input, true),
-        where: {
-          id: input.id,
-        },
-        ...TimelineItemArgs,
+      return await updateEvent({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        event: input,
       });
-
-      return translatePrismaToTimelineItem(dbItem);
     }),
   deleteTimeline: editableProcedure
     .input(z.number())
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(`DeleteTimeline: ${input}`, ctx.session.user);
-      await ctx.prisma.timelineItem.update({
-        data: {
-          isDeleted: true,
-        },
-        where: {
-          id: input,
-        },
+
+      await deleteEvent({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        id: input,
       });
     }),
 });

@@ -6,14 +6,7 @@ import {
   editableProcedure,
   publicProcedure,
 } from '~/server/api/trpc';
-import {
-  createEssay,
-  getEssayDraft,
-  publishEssay,
-  saveEssayDraft,
-  unpublishEssay,
-  updateEssayDetails,
-} from '~/server/dao/essayDAO';
+import { getEssayDraft } from '~/server/dao/essayDAO';
 import {
   getPage,
   getPages,
@@ -21,6 +14,15 @@ import {
   prismaToPage,
 } from '~/server/dao/pageDAO';
 import { type Db } from '~/server/db';
+import { websiteActor } from '~/server/services/actor';
+import {
+  createEssay,
+  deleteEssay,
+  publishEssay,
+  saveEssayDraft,
+  unpublishEssay,
+  updateEssayDetails,
+} from '~/server/services/essays';
 import { canEdit } from '~/utils/can-edit';
 import { essayDetailsSchema } from '~/utils/essay-document/details';
 import { essayDraftSchema } from '~/utils/essay-document/schema';
@@ -36,18 +38,6 @@ const revalidateEssays = (...urls: string[]) =>
   new Set(['/', '/essays', '/timeline', ...urls.map(getPageUrl)]).forEach(
     (path) => revalidatePath(path)
   );
-
-const deletePage = async ({ input, db }: { input: string; db: Db }) => {
-  return await db.page.update({
-    data: {
-      isDeleted: true,
-    },
-    where: {
-      id: input,
-    },
-    select: { url: true },
-  });
-};
 
 const createPage = async ({ input, db }: { input: EventPage; db: Db }) => {
   const page = await db.page.create({
@@ -137,7 +127,11 @@ export const pageRouter = createTRPCRouter({
         ctx.session.user
       );
 
-      return await saveEssayDraft({ db: ctx.prisma, ...input });
+      return await saveEssayDraft({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        ...input,
+      });
     }),
   publishEssay: editableProcedure
     .input(z.object({ pageId: z.string(), revision: z.number().int() }))
@@ -147,7 +141,11 @@ export const pageRouter = createTRPCRouter({
         ctx.session.user
       );
 
-      const { url } = await publishEssay({ db: ctx.prisma, ...input });
+      const { url } = await publishEssay({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        ...input,
+      });
       revalidateEssays(url);
     }),
   unpublishEssay: editableProcedure
@@ -155,7 +153,11 @@ export const pageRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(`UnpublishEssay: ${input}`, ctx.session.user);
 
-      const { url } = await unpublishEssay({ db: ctx.prisma, pageId: input });
+      const { url } = await unpublishEssay({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        pageId: input,
+      });
       revalidateEssays(url);
     }),
   createEssay: editableProcedure
@@ -166,7 +168,11 @@ export const pageRouter = createTRPCRouter({
         ctx.session.user
       );
 
-      return await createEssay({ db: ctx.prisma, details: input });
+      return await createEssay({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        details: input,
+      });
     }),
   updateEssayDetails: editableProcedure
     .input(z.object({ pageId: z.string(), details: essayDetailsSchema }))
@@ -178,6 +184,7 @@ export const pageRouter = createTRPCRouter({
 
       const { oldUrl } = await updateEssayDetails({
         db: ctx.prisma,
+        actor: websiteActor(ctx.session),
         ...input,
       });
       revalidateEssays(oldUrl, input.details.url);
@@ -199,7 +206,11 @@ export const pageRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await ctx.logger.info(`DeletePage: ${input}`, ctx.session.user);
 
-      const { url } = await deletePage({ input, db: ctx.prisma });
+      const { url } = await deleteEssay({
+        db: ctx.prisma,
+        actor: websiteActor(ctx.session),
+        pageId: input,
+      });
       revalidateEssays(url);
     }),
   updatePage: editableProcedure
