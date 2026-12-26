@@ -32,6 +32,12 @@ const createDocument = (text: string): EssayDocumentBlock[] => [
 const stored = (text: string): unknown =>
   JSON.parse(JSON.stringify(createDocument(text)));
 
+/** What recordChange needs. The integration tests check what it records. */
+const changeLog = {
+  $queryRaw: () => Promise.resolve([]),
+  change: { create: () => Promise.resolve({ id: 'change' }) },
+};
+
 const createDb = () => {
   const row = {
     draft: stored('Old'),
@@ -41,7 +47,13 @@ const createDb = () => {
   };
   const db = {
     $transaction: (run: (tx: unknown) => unknown) => run(db),
+    ...changeLog,
     page: {
+      findUnique: () =>
+        Promise.resolve({
+          ...row.page,
+          document: { published: row.published },
+        }),
       update: ({ data }: { data: object }) => {
         Object.assign(row.page, data);
         return Promise.resolve({ url: 'essay' });
@@ -170,7 +182,10 @@ describe('details of an essay', () => {
     clientVersion: '6',
   });
   const db = {
+    ...changeLog,
     page: {
+      findUnique: () =>
+        Promise.resolve({ ...details, url: 'old', isDeleted: false }),
       findFirst: () => Promise.resolve({ url: 'old' }),
       create: () => Promise.reject(error),
       update: () => Promise.reject(error),

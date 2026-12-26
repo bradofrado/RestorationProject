@@ -1,5 +1,6 @@
 import { translatePrismaToTimelineCategory } from '~/server/dao/categoriesDAO';
-import { type Db, inTransaction } from '~/server/db';
+import { recordChange } from '~/server/changes';
+import { type Db } from '~/server/db';
 import {
   type TopicFields,
   type UpdateTopic,
@@ -16,7 +17,7 @@ interface TopicRequest {
 const createNotFound = () =>
   new ServiceError('NOT_FOUND', 'This topic does not exist');
 
-const rejectUsedName = (error: unknown): never => {
+export const rejectUsedName = (error: unknown): never => {
   throw isPrismaError(error, 'P2002')
     ? new ServiceError(
         'BAD_REQUEST',
@@ -40,13 +41,17 @@ export const createTopic = async ({
   topic,
 }: TopicRequest & { topic: TopicFields }) => {
   requireEditor(actor);
-  return await inTransaction(db, async (tx) => {
+  const options = { db, action: 'topic.create' };
+  const { result } = await recordChange(actor, options, async (scope) => {
+    const { tx } = scope;
     await checkPage(tx, topic.pageId);
     const category = await tx.timelineCategory
       .create({ data: topic, ...TimelineCategoryArgs })
       .catch(rejectUsedName);
+    scope.trackNew('topic', category.id);
     return translatePrismaToTimelineCategory(category, true);
   });
+  return result;
 };
 
 /** Changes only the given fields, unless someone changed the topic since */
@@ -56,7 +61,10 @@ export const updateTopic = async ({
   topic: { id, version, ...fields },
 }: TopicRequest & { topic: UpdateTopic }) => {
   requireEditor(actor);
-  return await inTransaction(db, async (tx) => {
+  const options = { db, action: 'topic.update' };
+  const { result } = await recordChange(actor, options, async (scope) => {
+    const { tx } = scope;
+    await scope.track('topic', id);
     await checkPage(tx, fields.pageId);
     const { count } = await tx.timelineCategory
       .updateMany({
@@ -78,6 +86,7 @@ export const updateTopic = async ({
     }
     return translatePrismaToTimelineCategory(category, true);
   });
+  return result;
 };
 
 /** Deletes a topic, or brings it back */
@@ -88,9 +97,13 @@ export const setTopicDeleted = async ({
   isDeleted,
 }: TopicRequest & { id: number; isDeleted: boolean }) => {
   requireEditor(actor);
-  const { count } = await db.timelineCategory.updateMany({
-    where: { id },
-    data: { isDeleted, version: { increment: 1 } },
+  const action = isDeleted ? 'topic.delete' : 'topic.restore';
+  await recordChange(actor, { db, action }, async (scope) => {
+    await scope.track('topic', id);
+    const { count } = await scope.tx.timelineCategory.updateMany({
+      where: { id },
+      data: { isDeleted, version: { increment: 1 } },
+    });
+    if (!count) throw createNotFound();
   });
-  if (!count) throw createNotFound();
 };

@@ -6,7 +6,7 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 ## Rules
 
 - Every write to events, topics and essays goes through `src/server/services`. Never write to them from a router, tool or page.
-- Services check permissions themselves.
+- Services check permissions themselves and record changes with `recordChange`. Essay autosave is the only write that is not recorded.
 - Dates are `YYYY-MM-DD`, `YYYY-MM` or `YYYY` strings outside the database. Convert only in `src/utils/event-date.ts`, in UTC.
 - Migrations only add. Undoing a release must never need a database step.
 - Delete by setting `isDeleted`. Never remove rows.

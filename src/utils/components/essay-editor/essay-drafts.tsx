@@ -14,6 +14,7 @@ import {
   essayDraftSchema,
 } from '~/utils/essay-document/schema';
 import { getPageUrl } from '~/utils/get-page-url';
+import { getHistoryUrl } from '~/utils/types/history';
 import { useGetCategories } from '~/utils/services/TimelineService';
 import Button from '../base/buttons/button';
 import { describeError, getErrorCode } from './describe-error';
@@ -218,6 +219,14 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            as="a"
+            mode="secondary"
+            href={getHistoryUrl('essay', pageId)}
+            target="_blank"
+          >
+            History
+          </Button>
           <Button
             as="a"
             mode="secondary"

@@ -37,10 +37,12 @@ import { type HexColor } from '~/utils/types/colors';
 import { MapSelector } from '../base/map-selector';
 import { type MapImage, maps } from '~/utils/types/maps';
 import Image from 'next/image';
+import Link from 'next/link';
 import { TimelineDateType } from '@prisma/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnnotationList } from './annotation-list';
 import { type Annotation } from '~/utils/types/annotation';
+import { getHistoryUrl } from '~/utils/types/history';
 
 type Position = { x: number; y: number };
 
@@ -287,6 +289,15 @@ export const EditTimelineItems = () => {
                         }
                       />
                     </Label>
+                    {category.id > 0 && (
+                      <Link
+                        href={getHistoryUrl('topic', category.id)}
+                        target="_blank"
+                        className="text-sm underline underline-offset-4"
+                      >
+                        History
+                      </Link>
+                    )}
                   </div>
                   {/* An event needs a topic that exists, so save that first */}
                   {category.id > 0 && (
@@ -554,6 +565,15 @@ const EditRestorationItem = ({
             />
           ) : null}
         </Label>
+        {propItem.id > 0 && (
+          <Link
+            href={getHistoryUrl('event', propItem.id)}
+            target="_blank"
+            className="text-sm underline underline-offset-4"
+          >
+            History
+          </Link>
+        )}
       </Panel>
       <Modal isOpen={show} header="" buttons={[]} size="lg">
         <EditLocationMap

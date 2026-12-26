@@ -53,6 +53,8 @@ model User {
   accounts      Account[]
   sessions      Session[]
   logs          Logging[]
+  changes       Change[]  @relation("ChangeAuthor")
+  reviews       Change[]  @relation("ChangeReviewer")
 }
 
 model VerificationToken {
@@ -154,4 +156,69 @@ enum TimelineDateType {
   EXACT
   ESTIMATE_MONTH
   ESTIMATE_YEAR
+}
+
+enum ChangeStatus {
+  PENDING
+  APPLIED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ChangeVia {
+  WEBSITE
+  MCP
+  SYSTEM
+}
+
+/// One thing somebody did, or suggested. A batch is one Change.
+model Change {
+  id         String        @id @default(uuid())
+  status     ChangeStatus
+  via        ChangeVia
+  clientName String?
+  action     String
+  /// What was done, to read after the name of who did it
+  summary    String
+  reason     String?
+  author     User?         @relation("ChangeAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  authorId   String?
+  authorName String
+  reviewer   User?         @relation("ChangeReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewerId String?
+  reviewNote String?
+  undoes     Change?       @relation("Undo", fields: [undoesId], references: [id])
+  undoesId   String?       @unique
+  undoneBy   Change?       @relation("Undo")
+  createdAt  DateTime      @default(now())
+  appliedAt  DateTime?
+  closedAt   DateTime?
+  entries    ChangeEntry[]
+
+  @@index([status, createdAt])
+  @@index([authorId, createdAt])
+}
+
+/// What a Change did to one event, topic or essay. The copies are described in
+/// src/server/change-copies.ts.
+model ChangeEntry {
+  id         String  @id @default(uuid())
+  change     Change  @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  changeId   String
+  seq        Int
+  /// event, topic, essayDraft, essayPublished or essayDetails
+  entityType String
+  /// Only empty on a suggested event that does not exist yet
+  entityId   String?
+  /// create, update or delete
+  op         String
+  before     Json?
+  after      Json
+  /// The contributor's version, when a reviewer edited it
+  submitted  Json?
+  /// The quoted passages that support the change
+  evidence   Json?
+
+  @@unique([changeId, seq])
+  @@index([entityType, entityId])
 }
