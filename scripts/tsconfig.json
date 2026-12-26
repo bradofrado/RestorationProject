@@ -1,0 +1,10 @@
+{
+  // Lets tsx run the site's components, since Next.js compiles its JSX itself
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "baseUrl": "..",
+    "paths": { "~/*": ["./src/*"] }
+  },
+  "include": [".", "../src"]
+}

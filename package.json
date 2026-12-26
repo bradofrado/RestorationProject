@@ -18,7 +18,9 @@
     "remote-build": "npx prisma generate && node scripts/migrate-deploy.mjs && next build",
     "compose": "docker compose -f devops/docker-compose.yml up --build -d",
     "compose:reset": "docker compose -f devops/docker-compose.yml down -v && npm run compose",
-    "db:seed": "pg_dump $DATABASE_URL | psql -h localhost -U postgres -d app"
+    "db:seed": "pg_dump $DATABASE_URL | psql -h localhost -U postgres -d app",
+    "essays:copy": "tsx --tsconfig scripts/tsconfig.json scripts/copy-essays.ts",
+    "essays:verify": "tsx --tsconfig scripts/tsconfig.json scripts/verify-essays.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.11.0",
@@ -88,6 +90,7 @@
     "prettier": "^2.8.8",
     "prettier-plugin-tailwindcss": "^0.2.1",
     "tailwindcss": "^3.2.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.8.3"
   },
   "ct3aMetadata": {

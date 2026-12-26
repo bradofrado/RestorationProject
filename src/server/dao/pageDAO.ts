@@ -24,23 +24,39 @@ export const prismaToComponent = (
   return exclude(prismaComponent, 'isDeleted') as ComponentSettings;
 };
 
-export const getPage = async ({ input, db }: { input: string; db: Db }) => {
+/** Pass `isPublished: true` unless the person is allowed to edit */
+export const findPage = async ({
+  input,
+  db,
+  isPublished,
+}: {
+  input: string;
+  db: Db;
+  isPublished: true | undefined;
+}) => {
   const prismaPage = await db.page.findFirst({
     where: {
       url: input,
       isDeleted: false,
+      isPublished,
     },
 
     include: { settings: { include: { data: true } } },
   });
-  if (prismaPage == null) {
+
+  return prismaPage && prismaToPage(prismaPage);
+};
+
+export const getPage = async (props: Parameters<typeof findPage>[0]) => {
+  const page = await findPage(props);
+  if (page == null) {
     throw new TRPCError({
       code: 'BAD_REQUEST',
-      message: `Invalid input: ${input}`,
+      message: `Invalid input: ${props.input}`,
     });
   }
 
-  return prismaToPage(prismaPage);
+  return page;
 };
 
 export const getPages = async ({

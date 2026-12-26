@@ -12,6 +12,7 @@ import {
   prismaToPage,
 } from '~/server/dao/pageDAO';
 import { type Db } from '~/server/db';
+import { canEdit } from '~/utils/can-edit';
 import {
   type EventPage,
   PageSchema,
@@ -68,18 +69,29 @@ export const pageRouter = createTRPCRouter({
   getPages: publicProcedure.query(async ({ ctx }) => {
     await ctx.logger.info('GetPages', ctx.session?.user);
 
-    return await getPages({ db: ctx.prisma });
+    return await getPages({
+      db: ctx.prisma,
+      isPublished: canEdit(ctx.session) ? undefined : true,
+    });
   }),
   getPage: publicProcedure.input(z.string()).query(async ({ input, ctx }) => {
     await ctx.logger.info(`GetPage ${input}`, ctx.session?.user);
 
-    return await getPage({ input, db: ctx.prisma });
+    return await getPage({
+      input,
+      db: ctx.prisma,
+      isPublished: canEdit(ctx.session) ? undefined : true,
+    });
   }),
   getPageNames: publicProcedure.query(async ({ ctx }) => {
     await ctx.logger.info('GetPageNames', ctx.session?.user);
 
     const pages = await ctx.prisma.page.findMany({
       select: { url: true },
+      where: {
+        isDeleted: false,
+        isPublished: canEdit(ctx.session) ? undefined : true,
+      },
     });
 
     return pages.map((x) => x.url);
