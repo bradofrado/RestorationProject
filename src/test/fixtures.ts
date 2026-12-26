@@ -1,25 +1,26 @@
+import { toStoredDate } from '~/utils/event-date';
 import { type EventPage } from '~/utils/types/page';
 import {
   type RestorationTimelineItem,
   type TimelineCategory,
 } from '~/utils/types/timeline';
 
-/** Midnight in Utah, which is how the live site stores dates */
-export const utah = (year: number, month = 1, day = 1) =>
-  new Date(Date.UTC(year, month - 1, day, 6, 59, 56));
-
 let nextId = 1;
 export const createItem = (
   item: Partial<RestorationTimelineItem>
 ): RestorationTimelineItem => ({
   id: nextId++,
-  date: utah(1827),
+  version: 0,
+  date: '1827-01-01',
   endDate: null,
+  sortTime:
+    item.date === null
+      ? null
+      : toStoredDate(item.date ?? '1827-01-01').getTime(),
   subcategory: null,
   text: 'Event',
   links: [],
   categories: [],
-  type: 'EXACT',
   x: null,
   y: null,
   mapImage: null,
@@ -30,6 +31,7 @@ export const createCategory = (
   category: Partial<TimelineCategory>
 ): TimelineCategory => ({
   id: 1,
+  version: 0,
   name: 'Topic',
   pageId: null,
   color: '#000',

@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { type Prisma, PrismaClient } from '@prisma/client';
 import { env } from '~/env.mjs';
 
 const globalForPrisma = globalThis as unknown as {
@@ -14,4 +14,12 @@ export const prisma =
 
 if (env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
-export type Db = typeof prisma;
+/** The database, or a transaction that is already open on it */
+export type Db = PrismaClient | Prisma.TransactionClient;
+
+/** Runs everything or nothing, and joins the transaction that `db` may be */
+export const inTransaction = <T>(
+  db: Db,
+  run: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T> =>
+  '$transaction' in db && db.$transaction ? db.$transaction(run) : run(db);

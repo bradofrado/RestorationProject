@@ -8,6 +8,7 @@ import {
   TimelineItemArgs,
 } from '~/utils/types/timeline';
 import { type Db } from '../db';
+import { toEventDate } from '~/utils/event-date';
 import { exclude, jsonParse } from '~/utils/utils';
 import { TRPCError } from '@trpc/server';
 import { type Annotation, annotationSchema } from '~/utils/types/annotation';
@@ -64,14 +65,21 @@ export const getTimelineItems = async (
     ...TimelineItemArgs,
   });
 
-  return dbItems.map(translatePrismaToTimelineItem);
+  return dbItems.map((item) => translatePrismaToTimelineItem(item));
 };
 
+/** Only pass `includeDeleted` for editors, since it shows deleted topics */
 export const translatePrismaToTimelineItem = (
-  item: PrismaTimelineItem
-): RestorationTimelineItem => {
-  return exclude({ ...item, links: parseLinks(item.links) }, 'isDeleted');
-};
+  { date, endDate, type, isDeleted: _, ...item }: PrismaTimelineItem,
+  includeDeleted = false
+): RestorationTimelineItem => ({
+  ...item,
+  date: date && toEventDate(date, type),
+  endDate: endDate && toEventDate(endDate),
+  sortTime: date && date.getTime(),
+  links: parseLinks(item.links),
+  categories: item.categories.filter((x) => includeDeleted || !x.isDeleted),
+});
 
 export const translatePrismaToTimelineCategory = (
   category: PrismaTimelineCategory,
@@ -80,7 +88,7 @@ export const translatePrismaToTimelineCategory = (
   const items = sortTimelineItems(
     category.items
       .filter((x) => !x.isDeleted)
-      .map(translatePrismaToTimelineItem)
+      .map((x) => translatePrismaToTimelineItem(x, includeDeleted))
   );
   return TimelineCategorySchema.parse(
     includeDeleted
@@ -106,14 +114,14 @@ const sortTimelineItems = (
   items: RestorationTimelineItem[]
 ): RestorationTimelineItem[] => {
   return items.slice().sort((a, b) => {
-    if (!a.date) {
+    if (a.sortTime === null) {
       return -1;
     }
 
-    if (!b.date) {
+    if (b.sortTime === null) {
       return 1;
     }
 
-    return a.date.valueOf() - b.date.valueOf();
+    return a.sortTime - b.sortTime;
   });
 };

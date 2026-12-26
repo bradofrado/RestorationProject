@@ -16,6 +16,7 @@ import {
 } from '~/test/util';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import {
+  type EventFields,
   type RestorationTimelineItem,
   type TimelineCategory,
 } from '~/utils/types/timeline';
@@ -140,8 +141,14 @@ jest.mock('src/utils/services/TimelineService', () => ({
   useTimelineMutations: () => ({
     create: {
       mutate: () => undefined,
-      mutateAsync: (item: RestorationTimelineItem) =>
-        Promise.resolve({ ...item, id: Math.abs(item.id) }),
+      mutateAsync: ({ topicIds: _, ...event }: EventFields) =>
+        Promise.resolve({
+          ...event,
+          id: 1000,
+          version: 0,
+          sortTime: null,
+          categories: [],
+        }),
       data: null,
     },
     update: {
@@ -151,10 +158,7 @@ jest.mock('src/utils/services/TimelineService', () => ({
       data: null,
     },
     deletem: {
-      mutate: () => {
-        return undefined;
-      },
-      data: null,
+      mutateAsync: () => Promise.resolve(),
     },
   }),
 }));

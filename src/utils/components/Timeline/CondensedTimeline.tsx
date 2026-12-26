@@ -1,7 +1,7 @@
 'use client';
 
 import { type RestorationTimelineItem } from '~/utils/types/timeline';
-import { DateFormat } from '~/utils/utils';
+import { formatEventDate, getDateType } from '~/utils/event-date';
 import { Citations } from './citations';
 
 export interface CondensedTimelineProps {
@@ -9,7 +9,7 @@ export interface CondensedTimelineProps {
   className?: string;
 }
 
-type DatedItem = RestorationTimelineItem & { date: Date };
+type DatedItem = RestorationTimelineItem & { date: string };
 
 const isDated = (item: RestorationTimelineItem): item is DatedItem =>
   item.date !== null;
@@ -32,7 +32,7 @@ const CondensedTimeline: React.FC<CondensedTimelineProps> = ({
 };
 
 const TimelineRow = ({ item }: { item: DatedItem }) => {
-  const isExact = item.type === 'EXACT';
+  const isExact = getDateType(item.date) === 'EXACT';
 
   return (
     <li className="group grid grid-cols-[20px_minmax(0,1fr)] gap-x-[18px]">
@@ -48,7 +48,7 @@ const TimelineRow = ({ item }: { item: DatedItem }) => {
       </span>
       <div className="flex flex-col gap-0.5 pb-7 group-last:pb-0">
         <p className="font-sans text-base font-semibold leading-[27px] text-red">
-          {DateFormat.event(item)}
+          {formatEventDate(item.date, item.endDate)}
         </p>
         <p className="font-serif text-lg leading-[1.6] [overflow-wrap:anywhere]">
           <span>{item.text}</span>

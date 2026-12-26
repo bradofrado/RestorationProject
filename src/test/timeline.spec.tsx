@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryStateProvider } from '~/utils/components/hooks/query-state';
 import { TimelineView } from '~/utils/components/Timeline/timeline-view';
 import { getEvents, getTopics } from '~/utils/get-events';
-import { createCategory, createItem, utah } from './fixtures';
+import { createCategory, createItem } from './fixtures';
 import { setUrl } from './navigation-mock';
 import { act, fireEvent, render, screen, waitFor, within } from './util';
 
@@ -11,7 +11,7 @@ jest.mock('next/navigation', () =>
 );
 
 const plates = createItem({
-  date: utah(1827, 9, 22),
+  date: '1827-09-22',
   text: 'Joseph obtains the plates',
   links: [
     { link: 'https://example.com/a', note: 'A letter' },
@@ -23,22 +23,22 @@ const categories = [
     id: 1,
     name: 'Book of Mormon',
     pageId: 'essay',
-    items: [plates, createItem({ date: utah(1829), text: 'Translation' })],
+    items: [plates, createItem({ date: '1829-01-01', text: 'Translation' })],
   }),
   createCategory({
     id: 2,
     name: 'Zion',
     items: [
       plates,
-      createItem({ date: utah(1831), text: 'Missouri' }),
-      createItem({ date: utah(1852), text: 'Announcement' }),
-      createItem({ date: utah(1883), text: 'Interview' }),
+      createItem({ date: '1831-01-01', text: 'Missouri' }),
+      createItem({ date: '1852-01-01', text: 'Announcement' }),
+      createItem({ date: '1883-01-01', text: 'Interview' }),
     ],
   }),
   createCategory({
     id: 3,
     name: 'Temple',
-    items: [createItem({ date: utah(1836), text: 'Kirtland' })],
+    items: [createItem({ date: '1836-01-01', text: 'Kirtland' })],
   }),
 ];
 

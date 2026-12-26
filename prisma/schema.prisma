@@ -129,6 +129,8 @@ model TimelineCategory {
   color     String?
   items     TimelineItem[] @relation(name: "CategoryItems")
   isDeleted Boolean        @default(false)
+  /// Goes up with every change, so that an update based on an old copy is refused
+  version   Int            @default(0)
 }
 
 model TimelineItem {
@@ -144,6 +146,8 @@ model TimelineItem {
   type        TimelineDateType
   categories  TimelineCategory[] @relation(name: "CategoryItems")
   isDeleted   Boolean            @default(false)
+  /// Goes up with every change, so that an update based on an old copy is refused
+  version     Int                @default(0)
 }
 
 enum TimelineDateType {

@@ -1,4 +1,4 @@
-import { DateFormat } from '~/utils/utils';
+import { formatEventDate } from '~/utils/event-date';
 import { groupBySubcategory } from '~/utils/timeline-items';
 import { Citations } from '../Timeline/citations';
 import { type RestorationTimelineItem } from '~/utils/types/timeline';
@@ -153,8 +153,8 @@ export const splitQuote = (text: string) => {
 };
 
 const getQuoteSource = (item: RestorationTimelineItem, name?: string) => {
-  const { date, endDate, type } = item;
-  return [name, date && DateFormat.event({ date, endDate, type })]
+  const { date, endDate } = item;
+  return [name, date && formatEventDate(date, endDate)]
     .filter(Boolean)
     .join(', ');
 };

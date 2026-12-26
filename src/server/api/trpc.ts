@@ -74,6 +74,7 @@ import { prisma } from '../db';
 import { type UserRole } from '~/utils/types/auth';
 import { isNotRole } from '~/utils/utils';
 import { PrismaLoggerDAO } from '../dao/LogDAO';
+import { ServiceError } from '../services/error';
 import { EmptyLogger, MainLogger } from './logs';
 
 const t = initTRPC.context<typeof createTRPCContext>().create({
@@ -104,6 +105,16 @@ const t = initTRPC.context<typeof createTRPCContext>().create({
  */
 export const createTRPCRouter = t.router;
 
+/** Services do not know about tRPC, so this gives their errors the right code */
+const translateServiceErrors = t.middleware(async ({ next }) => {
+  const result = await next();
+  if (!result.ok && result.error.cause instanceof ServiceError) {
+    const { code, message } = result.error.cause;
+    throw new TRPCError({ code, message });
+  }
+  return result;
+});
+
 /**
  * Public (unauthenticated) procedure
  *
@@ -111,7 +122,7 @@ export const createTRPCRouter = t.router;
  * guarantee that a user querying is authorized, but you can still access user session data if they
  * are logged in.
  */
-export const publicProcedure = t.procedure;
+export const publicProcedure = t.procedure.use(translateServiceErrors);
 
 /** Reusable middleware that enforces users are logged in before running the procedure. */
 const enforceUserIsAuthed = t.middleware(({ ctx, next }) => {
@@ -147,6 +158,6 @@ const enforceUserIsEdit = enforceUserIsRole('edit');
  *
  * @see https://trpc.io/docs/procedures
  */
-export const protectedProcedure = t.procedure.use(enforceUserIsAuthed);
-export const criticalProcedure = t.procedure.use(enforceUserIsAdmin);
-export const editableProcedure = t.procedure.use(enforceUserIsEdit);
+export const protectedProcedure = publicProcedure.use(enforceUserIsAuthed);
+export const criticalProcedure = publicProcedure.use(enforceUserIsAdmin);
+export const editableProcedure = publicProcedure.use(enforceUserIsEdit);
