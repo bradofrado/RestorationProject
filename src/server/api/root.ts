@@ -2,9 +2,9 @@ import { createTRPCRouter } from '~/server/api/trpc';
 import { homeRouter } from '~/server/api/routers/home';
 import { pageRouter } from './routers/page';
 import { timelineRouter } from './routers/timeline';
-import { authRouter } from './routers/auth';
 import { imageRouter } from './routers/image';
 import { historyRouter } from './routers/history';
+import { peopleRouter } from './routers/people';
 
 /**
  * This is the primary router for your server.
@@ -15,9 +15,9 @@ export const appRouter = createTRPCRouter({
   home: homeRouter,
   page: pageRouter,
   timeline: timelineRouter,
-  auth: authRouter,
   image: imageRouter,
   history: historyRouter,
+  people: peopleRouter,
 });
 
 // export type definition of API

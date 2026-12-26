@@ -1,26 +1,25 @@
 import { type GetServerSideProps } from 'next';
-import { type Session } from 'next-auth';
 import { type FC } from 'react';
-import { getServerAuthSession } from '~/server/auth';
-import { type UserRole } from '~/utils/types/auth';
+import { getViewer } from '~/server/auth';
+import { type User, type UserRole } from '~/utils/types/auth';
 import { isNotRole } from '~/utils/utils';
 import { redirect as redirectNext } from 'next/navigation';
 
 type RequireRouteProps = {
   redirect: string;
-  check?: (session: Session) => boolean;
+  check?: (viewer: User) => boolean;
 };
 export const requireRoute =
   ({ redirect, check }: RequireRouteProps) =>
-  (Component: FC<{ session: Session }>) =>
-    async function ComponentWithSession() {
-      const session = await getServerAuthSession();
+  (Component: FC<{ viewer: User }>) =>
+    async function ComponentWithViewer() {
+      const viewer = await getViewer();
 
-      if (!session?.user || (check && check(session))) {
+      if (!viewer || (check && check(viewer))) {
         redirectNext(redirect);
       }
 
-      return <Component session={session} />;
+      return <Component viewer={viewer} />;
     };
 
 export const requireAuth = requireRoute({ redirect: '/login' });
@@ -28,7 +27,7 @@ export const requireAuth = requireRoute({ redirect: '/login' });
 export const requireRole = (role: UserRole) =>
   requireRoute({
     redirect: '/',
-    check: isNotRole(role, (session) => session.user.role),
+    check: isNotRole(role, (viewer) => viewer.role),
   });
 
 export const defaultGetServerProps: GetServerSideProps = () =>

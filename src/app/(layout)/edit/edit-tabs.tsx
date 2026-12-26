@@ -4,17 +4,20 @@ import TabControl, { type TabItem } from '~/utils/components/base/tab';
 import { EssayPicker } from '~/utils/components/essay-editor/essay-picker';
 import { EditTimelineItems } from '~/utils/components/edit/edit-timeline-items';
 import { HistoryView } from '~/utils/components/history/history-view';
+import { PeopleView } from '~/utils/components/people/people-view';
+import { type User } from '~/utils/types/auth';
 import { type HistoryFilter } from '~/utils/types/history';
 
-const TABS = ['page', 'timeline', 'history'] as const;
+const TABS = ['page', 'timeline', 'history', 'people'] as const;
 
 interface EditTabsProps {
   tab: (typeof TABS)[number];
+  viewer: User;
   /** For the history */
   filter?: HistoryFilter;
 }
 
-export const EditTabs: FC<EditTabsProps> = ({ tab, filter }) => {
+export const EditTabs: FC<EditTabsProps> = ({ tab, viewer, filter }) => {
   const tabItems: TabItem[] = [
     {
       label: 'Essays',
@@ -32,6 +35,13 @@ export const EditTabs: FC<EditTabsProps> = ({ tab, filter }) => {
       href: '/edit/history',
     },
   ];
+  if (viewer.role === 'admin') {
+    tabItems.push({
+      label: 'People',
+      component: <PeopleView viewerId={viewer.id} />,
+      href: '/edit/people',
+    });
+  }
   return (
     <div className="mx-auto mb-10 w-full max-w-4xl px-4 pt-6 sm:px-24">
       <Link

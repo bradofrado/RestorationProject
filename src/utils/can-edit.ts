@@ -1,5 +1,5 @@
-import { type Session } from 'next-auth';
+import { type User } from './types/auth';
 
 /** Whether someone can see and change essays that are not published */
-export const canEdit = (session: Session | null) =>
-  session?.user?.role === 'edit' || session?.user?.role === 'admin';
+export const canEdit = (viewer: Pick<User, 'role'> | null) =>
+  viewer?.role === 'edit' || viewer?.role === 'admin';

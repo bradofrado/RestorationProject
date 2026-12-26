@@ -1,10 +1,10 @@
-import { getServerAuthSession } from '~/server/auth';
+import { getViewer } from '~/server/auth';
 import { uploadImage } from '~/server/dao/image';
 import { canEdit } from '~/utils/can-edit';
 import { ImageUploadResponse } from '~/utils/types/image';
 
 export const POST = async (req: Request) => {
-  if (!canEdit(await getServerAuthSession())) {
+  if (!canEdit(await getViewer())) {
     return new Response('Sign in as an editor to upload', { status: 401 });
   }
 

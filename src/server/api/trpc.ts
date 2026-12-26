@@ -12,15 +12,15 @@
  *
  * This section defines the "contexts" that are available in the backend API.
  *
- * These allow you to access things when processing a request, like the database, the session, etc.
+ * These allow you to access things when processing a request, like the database, who is signed in, etc.
  */
-import { type Session } from 'next-auth';
-
-import { getServerAuthSession } from '~/server/auth';
+import { getAccount } from '~/server/auth';
 import { env } from '~/env.mjs';
 
 type CreateContextOptions = {
-  session: Session | null;
+  viewer: User | null;
+  /** Why someone who signed in has no account */
+  refusal?: string;
 };
 
 const loggerDAO = new PrismaLoggerDAO(prisma);
@@ -39,7 +39,8 @@ const logger =
  */
 const createInnerTRPCContext = (opts: CreateContextOptions) => {
   return {
-    session: opts.session,
+    viewer: opts.viewer,
+    refusal: opts.refusal,
     prisma: prisma,
     logger: logger,
   };
@@ -52,12 +53,9 @@ const createInnerTRPCContext = (opts: CreateContextOptions) => {
  * @see https://trpc.io/docs/context
  */
 export const createTRPCContext = async () => {
-  // Get the session from the server using the getServerSession wrapper function
-  const session = await getServerAuthSession();
+  const { user, refusal } = await getAccount();
 
-  return createInnerTRPCContext({
-    session,
-  });
+  return createInnerTRPCContext({ viewer: user ?? null, refusal });
 };
 
 /**
@@ -71,7 +69,7 @@ import { initTRPC, TRPCError } from '@trpc/server';
 import superjson from 'superjson';
 import { ZodError } from 'zod';
 import { prisma } from '../db';
-import { type UserRole } from '~/utils/types/auth';
+import { type User, type UserRole } from '~/utils/types/auth';
 import { isNotRole } from '~/utils/utils';
 import { PrismaLoggerDAO } from '../dao/LogDAO';
 import { ServiceError } from '../services/error';
@@ -119,28 +117,27 @@ const translateServiceErrors = t.middleware(async ({ next }) => {
  * Public (unauthenticated) procedure
  *
  * This is the base piece you use to build new queries and mutations on your tRPC API. It does not
- * guarantee that a user querying is authorized, but you can still access user session data if they
+ * guarantee that a user querying is authorized, but you can still access `ctx.viewer` if they
  * are logged in.
  */
 export const publicProcedure = t.procedure.use(translateServiceErrors);
 
 /** Reusable middleware that enforces users are logged in before running the procedure. */
 const enforceUserIsAuthed = t.middleware(({ ctx, next }) => {
-  if (!ctx.session || !ctx.session.user) {
-    throw new TRPCError({ code: 'UNAUTHORIZED' });
+  if (!ctx.viewer) {
+    throw new TRPCError({ code: 'UNAUTHORIZED', message: ctx.refusal });
   }
   return next({
     ctx: {
-      // infers the `session` as non-nullable
-      session: { ...ctx.session, user: ctx.session.user },
+      // infers the `viewer` as non-nullable
+      viewer: ctx.viewer,
     },
   });
 });
 
 const enforceUserIsRole = (role: UserRole) =>
   enforceUserIsAuthed.unstable_pipe(({ ctx, next }) => {
-    const userRole = ctx.session.user.role;
-    if (isNotRole(role)(userRole)) {
+    if (isNotRole(role)(ctx.viewer.role)) {
       throw new TRPCError({ code: 'UNAUTHORIZED' });
     }
 
@@ -154,7 +151,7 @@ const enforceUserIsEdit = enforceUserIsRole('edit');
  * Protected (authenticated) procedure
  *
  * If you want a query or mutation to ONLY be accessible to logged in users, use this. It verifies
- * the session is valid and guarantees `ctx.session.user` is not null.
+ * that they have an account and guarantees `ctx.viewer` is not null.
  *
  * @see https://trpc.io/docs/procedures
  */

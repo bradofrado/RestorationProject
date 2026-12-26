@@ -17,7 +17,8 @@ It uses Vitest, with `vitest.integration.config.mts`. The tests in `src/test` us
 | Piece                     | What it does                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `support/global-setup.ts` | Starts Postgres, checks its name and applies the migrations in `prisma/migrations`                                  |
-| `support/setup.ts`        | Before each test, clears the tables and adds one account for each role. Also replaces sign-in and `next/cache`.     |
+| `support/setup.ts`        | Before each test, clears the tables and adds one account for each role. Also replaces Clerk and `next/cache`.       |
+| `support/fake-clerk.ts`   | Keeps Clerk users in memory. `asClerkUser(id)` in `client.ts` sends requests as one of them.                        |
 | `support/client.ts`       | `as('edit')` is a tRPC client signed in with that role. `refusal(request)` gives the code and message of a refusal. |
 | `support/revalidated.ts`  | The pages that were revalidated since the test started                                                              |
 | `fixtures/`               | Functions that insert data straight into the database, and read it back                                             |
