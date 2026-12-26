@@ -4,10 +4,10 @@ import {
   MenuItem,
   MenuItems,
   Transition,
+  type MenuItemsProps,
 } from '@headlessui/react';
 import { Fragment, useState, type PropsWithChildren, useEffect } from 'react';
 import { CheckIcon, ChevronDown, type IconComponent } from '../icons/icons';
-import { type AnchorProps } from '@headlessui/react/dist/internal/floating';
 
 export interface DropdownItem<T> {
   name: React.ReactNode;
@@ -20,7 +20,7 @@ interface DropdownProps<T> extends PropsWithChildren {
   className?: string;
   chevron?: boolean;
   onChange?: ItemAction<T>;
-  anchor?: AnchorProps;
+  anchor?: MenuItemsProps['anchor'];
 }
 
 const Dropdown = <T,>({

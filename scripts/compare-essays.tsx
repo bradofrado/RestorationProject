@@ -2,9 +2,8 @@ import { decode } from 'entities';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RenderPage } from '~/utils/components/event-page/render-page';
 import { getEssay } from '~/utils/essay';
+import { toBlockData } from '~/utils/essay-document/block-data';
 import {
-  parseImages,
-  parseItemIds,
   parseLinks,
   type EssayDocumentBlock,
   type Inline,
@@ -29,6 +28,8 @@ const toMarkup = (content: Inline[]) =>
   content
     .map((item) => {
       if (item.type === 'footnote') return `[${JSON.stringify(item.props)}]`;
+      // Only the new editor can add links, so a copied essay has none
+      if (item.type === 'link') throw new Error('Old blocks have no links');
       const text = encode(item.text);
       return item.styles.bold ? `<b>${text}</b>` : text;
     })
@@ -49,6 +50,8 @@ const toOldData = (block: EssayDocumentBlock): OldData => {
       return ['Header', encode(toPlain(block.content)), block.props];
     case 'paragraph':
       return ['Paragraph', toMarkup(block.content)];
+    case 'numberedListItem':
+      throw new Error('Old blocks have no numbered lists');
     case 'bulletListItem':
       return ['List', 'custom', { items: [toMarkup(block.content)] }];
     case 'sourceQuote': {
@@ -59,38 +62,10 @@ const toOldData = (block: EssayDocumentBlock): OldData => {
         { quote: '', reference, links: parseLinks(links), isVerse },
       ];
     }
-    case 'timeline':
-      return [
-        'Timeline',
-        String(block.props.categoryId),
-        {
-          dotColor: '#000',
-          timelineItemIds: parseItemIds(block.props.itemIds),
-        },
-      ];
-    case 'topicList':
-      return [
-        'List',
-        String(block.props.categoryId),
-        {
-          items: [],
-          group: block.props.group,
-          timelineItemIds: parseItemIds(block.props.itemIds),
-        },
-      ];
-    case 'essayImage':
-      return ['Image', block.props.url, block.props];
-    case 'carousel':
-      return [
-        'Carousel',
-        'custom',
-        {
-          height: block.props.height,
-          images: parseImages(block.props.images),
-        },
-      ];
-    case 'custom':
-      return ['Custom', block.props.name];
+    default: {
+      const { component, content, settings } = toBlockData(block);
+      return [component, content, settings];
+    }
   }
 };
 

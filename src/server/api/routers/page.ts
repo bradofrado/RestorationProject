@@ -5,6 +5,7 @@ import {
   editableProcedure,
   publicProcedure,
 } from '~/server/api/trpc';
+import { getEssayDraft, saveEssayDraft } from '~/server/dao/essayDAO';
 import {
   getPage,
   getPages,
@@ -13,6 +14,7 @@ import {
 } from '~/server/dao/pageDAO';
 import { type Db } from '~/server/db';
 import { canEdit } from '~/utils/can-edit';
+import { essayDraftSchema } from '~/utils/essay-document/schema';
 import {
   type EventPage,
   PageSchema,
@@ -96,6 +98,30 @@ export const pageRouter = createTRPCRouter({
 
     return pages.map((x) => x.url);
   }),
+  getEssayDraft: editableProcedure
+    .input(z.string())
+    .query(async ({ input, ctx }) => {
+      await ctx.logger.info(`GetEssayDraft: ${input}`, ctx.session.user);
+
+      return await getEssayDraft({ db: ctx.prisma, pageId: input });
+    }),
+  saveEssayDraft: editableProcedure
+    .input(
+      z.object({
+        pageId: z.string(),
+        revision: z.number().int(),
+        document: essayDraftSchema,
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      // Drafts save often, so this does not log the document
+      await ctx.logger.info(
+        `SaveEssayDraft: ${input.pageId}, revision ${input.revision}`,
+        ctx.session.user
+      );
+
+      return await saveEssayDraft({ db: ctx.prisma, ...input });
+    }),
   createPage: editableProcedure
     .input(PageSchema)
     .mutation(async ({ ctx, input }) => {

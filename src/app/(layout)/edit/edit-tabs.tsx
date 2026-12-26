@@ -25,6 +25,14 @@ export const EditTabs: FC<{ tab: 'page' | 'timeline' }> = ({ tab }) => {
       >
         &lt; Back to timeline
       </Link>
+      {tab === 'page' && (
+        <p className="mt-3 text-sm">
+          <Link href="/edit/essays-next" className="underline">
+            Try the new essay editor
+          </Link>
+          . Readers will not see what you change there yet.
+        </p>
+      )}
       <Suspense>
         <TabControl
           selectedIndex={tab === 'page' ? 0 : 1}

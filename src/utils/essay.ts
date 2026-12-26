@@ -119,7 +119,7 @@ const getCitations = (
 };
 
 /** Numbers the citations in reading order, reusing the number of a repeat */
-const getFootnotes = (citations: Annotation[]): Footnote[] => {
+export const getFootnotes = (citations: Annotation[]): Footnote[] => {
   const unique = new Map<string, Annotation>();
   for (const citation of citations) {
     const key = annotationKey(citation);

@@ -63,6 +63,14 @@ describe.each([
     await expect(caller.getPage('hidden')).rejects.toThrow('Invalid input');
   });
 
+  it('cannot read or save a draft', async () => {
+    const error = { code: 'UNAUTHORIZED' };
+    await expect(caller.getEssayDraft('1')).rejects.toMatchObject(error);
+    await expect(
+      caller.saveEssayDraft({ pageId: '1', revision: 0, document: [] })
+    ).rejects.toMatchObject(error);
+  });
+
   it('cannot upload', async () => {
     jest.mocked(getServerAuthSession).mockResolvedValue(session);
     const response = await POST(createUpload());
