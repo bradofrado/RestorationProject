@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { HexColorSchema, type HexColor } from './colors';
-import { TimelineDateType, type Prisma } from '@prisma/client';
+import { type Prisma } from '@prisma/client';
 import { type Replace } from '../utils';
 import { type Annotation, annotationSchema } from './annotation';
 
@@ -27,6 +27,7 @@ export const TimelineCategorySchemaBase = z.object({
   pageId: z.string().nullable(),
   color: z.string().nullable(),
   isDeleted: z.boolean().optional(),
+  version: z.number(),
 }) satisfies z.Schema<Omit<PrismaTimelineCategory, 'isDeleted' | 'items'>>;
 export type TimelineCategorySchemaBase = z.infer<
   typeof TimelineCategorySchemaBase
@@ -39,45 +40,58 @@ export type PrismaTimelineItem = Prisma.TimelineItemGetPayload<
   typeof TimelineItemArgs
 >;
 
-type PrismaTimelineItemWithLinksArray = Replace<
-  PrismaTimelineItem,
-  'links',
-  Annotation[]
->;
-export const RestorationTimelineItemDateTypeSchema =
-  z.nativeEnum(TimelineDateType);
-export type RestorationTimelineItemDateType = z.infer<
-  typeof RestorationTimelineItemDateTypeSchema
->;
-
+/** How events look outside the database. The dates are explained in event-date.ts. */
 export const RestorationTimelineItemSchema = z.object({
   id: z.number(),
-  date: z.date().nullable(),
-  endDate: z.date().nullable(),
+  version: z.number(),
+  date: z.string().nullable(),
+  endDate: z.string().nullable(),
+  /**
+   * The stored moment, only for putting events in order. An estimated date can
+   * hold a more exact day than `date` shows.
+   */
+  sortTime: z.number().nullable(),
   subcategory: z.string().nullable(),
   text: z.string(),
   links: z.array(annotationSchema),
   categories: z.array(TimelineCategorySchemaBase),
-  type: z.nativeEnum(TimelineDateType),
   x: z.number().nullable(),
   y: z.number().nullable(),
   mapImage: z.string().nullable(),
 }) satisfies z.Schema<
-  Replace<
-    Omit<PrismaTimelineItemWithLinksArray, 'isDeleted'>,
-    'categories',
-    TimelineCategorySchemaBase[]
-  >
+  Omit<
+    PrismaTimelineItem,
+    'isDeleted' | 'type' | 'date' | 'endDate' | 'links' | 'categories'
+  > & {
+    date: string | null;
+    endDate: string | null;
+    links: Annotation[];
+    categories: TimelineCategorySchemaBase[];
+  }
 >;
 export type RestorationTimelineItem = z.infer<
   typeof RestorationTimelineItemSchema
 >;
-export type TimelineItemStandalone = Omit<
-  RestorationTimelineItem & TimelineAttributes,
-  'date'
-> & {
-  date: Date;
-};
+
+/** What people can set on an event. The service checks the dates and links. */
+export const eventFieldsSchema = RestorationTimelineItemSchema.pick({
+  date: true,
+  endDate: true,
+  subcategory: true,
+  text: true,
+  links: true,
+  x: true,
+  y: true,
+  mapImage: true,
+}).extend({ topicIds: z.array(z.number().int()) });
+export type EventFields = z.infer<typeof eventFieldsSchema>;
+
+/** Only the fields that change, and the version that the change is based on */
+export const updateEventSchema = eventFieldsSchema.partial().extend({
+  id: z.number().int(),
+  version: z.number().int(),
+});
+export type UpdateEvent = z.infer<typeof updateEventSchema>;
 
 export const TimelineCategoryArgs = {
   include: { items: TimelineItemArgs },
@@ -100,3 +114,18 @@ export const TimelineCategorySchema = TimelineCategorySchemaBase.extend({
 >;
 
 export type TimelineCategory = z.infer<typeof TimelineCategorySchema>;
+
+/** What people can set on a topic */
+export const topicFieldsSchema = TimelineCategorySchema.pick({
+  name: true,
+  pageId: true,
+  color: true,
+});
+export type TopicFields = z.infer<typeof topicFieldsSchema>;
+
+/** Only the fields that change, and the version that the change is based on */
+export const updateTopicSchema = topicFieldsSchema.partial().extend({
+  id: z.number().int(),
+  version: z.number().int(),
+});
+export type UpdateTopic = z.infer<typeof updateTopicSchema>;

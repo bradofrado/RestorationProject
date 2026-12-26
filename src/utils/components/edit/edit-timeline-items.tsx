@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getDateType, getToday, withDateType } from '~/utils/event-date';
 import Dropdown from '~/utils/components/base/dropdown';
 import {
   type ItemAction,
@@ -27,7 +28,9 @@ import ColorPicker from '~/utils/components/base/color-picker';
 import { DateRangePicker } from '~/utils/components/base/calendar/date-picker';
 import { RemoveField } from '../base/remove-field';
 import { type EditableDeleteableComponentProps } from './editable';
+import { describeEditError } from './describe-edit-error';
 import { DirtyComponent, defaultDirtyProps } from './dirty-component';
+import { getChanges, toEventFields, toTopicFields } from './timeline-changes';
 import Modal from '../base/modal';
 import Button from '../base/buttons/button';
 import { type HexColor } from '~/utils/types/colors';
@@ -45,6 +48,14 @@ export const EditTimelineItems = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [category, setCategory] = useState<TimelineCategory>();
+  /** The topic as it was loaded, to know what changed */
+  const [savedCategory, setSavedCategory] = useState<TimelineCategory>();
+  const [error, setError] = useState<string>();
+  const selectCategory = (category: TimelineCategory | undefined) => {
+    setCategory(category);
+    setSavedCategory(category);
+    setError(undefined);
+  };
   const changeProperty = useChangeProperty<TimelineCategory>(setCategory);
   const { update, create, deletem } = useCategoryMutations();
   const {
@@ -54,14 +65,6 @@ export const EditTimelineItems = () => {
   } = useTimelineMutations();
   const pageQuery = useGetPages();
   const categoryQuery = useGetCategories({ includeDeleted: true });
-  useEffect(() => {
-    if (create.data != undefined) {
-      setCategory(create.data);
-    } else if (update.data != undefined) {
-      setCategory(update.data);
-    }
-  }, [create.data, update.data]);
-
   const id = useMemo(() => {
     return searchParams.get('id');
   }, [searchParams]);
@@ -79,9 +82,7 @@ export const EditTimelineItems = () => {
 
   useEffect(() => {
     if (categoryQuery.data && !category) {
-      setCategory(
-        categoryQuery.data.find((x) => x.id === Number(id)) || undefined
-      );
+      selectCategory(categoryQuery.data.find((x) => x.id === Number(id)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryQuery.data]);
@@ -105,41 +106,66 @@ export const EditTimelineItems = () => {
   const onAdd = () => {
     const newCategory: TimelineCategory = {
       id: -1,
+      version: 0,
       name: 'New Category',
-      pageId: pages[0]?.id || '',
+      pageId: pages[0]?.id ?? null,
       items: [],
       color: '#f1635c',
     };
-    setCategory(newCategory);
+    selectCategory(newCategory);
   };
 
-  const onSave = (isNew: boolean) => {
-    if (!category) {
-      return;
-    }
-
-    if (isNew) {
-      create.mutate(category);
-    } else {
-      update.mutate(category);
+  /** Shows what went wrong, and keeps what was typed */
+  const run = async (action: () => Promise<void>) => {
+    setError(undefined);
+    try {
+      await action();
+    } catch (error) {
+      setError(describeEditError(error));
     }
   };
+
+  const onSave = () =>
+    run(async () => {
+      if (!category || !savedCategory) return;
+
+      const fields = toTopicFields(category);
+      if (category.id < 0) {
+        selectCategory(await create.mutateAsync(fields));
+        return;
+      }
+      const changes = getChanges(toTopicFields(savedCategory), fields);
+      if (Object.keys(changes).length === 0) return;
+      const saved = await update.mutateAsync({
+        ...changes,
+        id: category.id,
+        version: category.version,
+      });
+      setSavedCategory(saved);
+      // Keeps the events that are being edited here, with their versions
+      setCategory((current) => current && { ...saved, items: current.items });
+    });
 
   const onClear = () => {
-    setCategory(undefined);
+    selectCategory(undefined);
     setId(undefined);
   };
 
-  const onDelete = (isNew: boolean) => {
-    if (category && !isNew) {
-      deletem.mutate({ id: category.id, isDeleted: !category.isDeleted });
-      setCategory({ ...category, isDeleted: !category.isDeleted });
-    }
-  };
+  const onDelete = () =>
+    run(async () => {
+      if (!category || category.id < 0) return;
+
+      const isDeleted = !category.isDeleted;
+      await deletem.mutateAsync({ id: category.id, isDeleted });
+      // If someone else changed the topic too, this is not its version, and the
+      // next save is refused
+      const version = category.version + 1;
+      setCategory((current) => current && { ...current, isDeleted, version });
+    });
 
   const onChange: ItemAction<number> = (item) => {
     const category = categoriesGroup[item.id];
-    setCategory(category);
+    selectCategory(category);
     setId(category?.id.toString());
   };
 
@@ -153,18 +179,17 @@ export const EditTimelineItems = () => {
     changeProperty(category, 'pageId', null);
   };
 
-  const onItemDelete = (i: number) => {
-    if (!category) return;
+  const changeItems = (
+    change: (items: RestorationTimelineItem[]) => RestorationTimelineItem[]
+  ) =>
+    // Other events can have been saved while this one was
+    setCategory(
+      (current) => current && { ...current, items: change(current.items) }
+    );
 
-    const item = category.items[i];
-    if (!item) return;
-
-    const copy = category.items.slice();
-    copy.splice(i, 1);
-    if (item.id > 0) {
-      deleteItem.mutate(item.id);
-    }
-    changeProperty(category, 'items', copy);
+  const onItemDelete = async ({ id }: RestorationTimelineItem) => {
+    if (id > 0) await deleteItem.mutateAsync(id);
+    changeItems((items) => items.filter((item) => item.id !== id));
   };
 
   const onItemAdd = () => {
@@ -175,14 +200,16 @@ export const EditTimelineItems = () => {
         ? Math.max(...category.items.map((x) => x.id))
         : 0;
     copy.push({
+      // Only to tell unsaved events apart here. It is never sent.
       id: -1 * (maxId + 1),
+      version: 0,
       text: 'new text',
-      date: new Date(),
+      date: getToday(),
       endDate: null,
+      sortTime: null,
       links: [],
       subcategory: null,
       categories: [category],
-      type: 'EXACT',
       x: null,
       y: null,
       mapImage: null,
@@ -190,18 +217,21 @@ export const EditTimelineItems = () => {
     changeProperty(category, 'items', copy);
   };
 
-  const saveItem = async (item: RestorationTimelineItem, i: number) => {
-    if (!category) return;
-    const copy = category.items.slice();
-    copy[i] = item;
-    if (item.id < 0) {
-      const result = await createItem.mutateAsync(item);
-      copy[i] = result;
-    } else {
-      const result = await updateItem.mutateAsync(item);
-      copy[i] = result;
-    }
-    changeProperty(category, 'items', copy);
+  const saveItem = async (
+    saved: RestorationTimelineItem,
+    item: RestorationTimelineItem
+  ) => {
+    const fields = toEventFields(item);
+    const result =
+      item.id < 0
+        ? await createItem.mutateAsync(fields)
+        : await updateItem.mutateAsync({
+            ...getChanges(toEventFields(saved), fields),
+            id: item.id,
+            // From when the edit started
+            version: item.version,
+          });
+    changeItems((items) => items.map((x) => (x.id === item.id ? result : x)));
   };
 
   return (
@@ -212,12 +242,17 @@ export const EditTimelineItems = () => {
           value={category?.id}
           onChange={onChange}
           onAdd={onAdd}
-          onSave={onSave}
+          onSave={() => void onSave()}
           onClear={onClear}
-          onDelete={onDelete}
+          onDelete={() => void onDelete()}
         >
-          {({ isNew }) => (
+          {() => (
             <>
+              {error && (
+                <p role="alert" className="my-2 text-red">
+                  {error}
+                </p>
+              )}
               {category && (
                 <>
                   <div className="my-2">
@@ -253,42 +288,39 @@ export const EditTimelineItems = () => {
                       />
                     </Label>
                   </div>
-                  <AddRemove
-                    custom={true}
-                    items={category.items}
-                    onAdd={onItemAdd}
-                  >
-                    {(item, i, AddRemoveItem) => {
-                      const props = {
-                        onDelete: () => onItemDelete(i),
-                        component: EditRestorationItem,
-                        data: item,
-                        onEdit: (item: RestorationTimelineItem) =>
-                          saveItem(item, i),
-                        categories,
-                      };
-                      return isNew ? (
-                        <AddRemoveItem
-                          key={`${item.id}`}
-                          {...props}
-                          category={category}
-                        />
-                      ) : (
-                        <DirtyComponent<
-                          RestorationTimelineItem,
-                          EditableDeleteableComponentProps<RestorationTimelineItem> &
-                            EditRestorationItemProps
-                        >
-                          key={`${item.id}`}
-                          {...defaultDirtyProps(item.id < 0)}
-                          as={AddRemoveItem}
-                          {...props}
-                          category={category}
-                          dataTestId={`dirty-component-${item.id}`}
-                        />
-                      );
-                    }}
-                  </AddRemove>
+                  {/* An event needs a topic that exists, so save that first */}
+                  {category.id > 0 && (
+                    <AddRemove
+                      custom={true}
+                      items={category.items}
+                      onAdd={onItemAdd}
+                    >
+                      {(item, _, AddRemoveItem) => {
+                        const props = {
+                          component: EditRestorationItem,
+                          data: item,
+                          onEdit: (edited: RestorationTimelineItem) =>
+                            saveItem(item, edited),
+                          onDelete: () => onItemDelete(item),
+                          categories,
+                          category,
+                        };
+                        return (
+                          <DirtyComponent<
+                            RestorationTimelineItem,
+                            EditableDeleteableComponentProps<RestorationTimelineItem> &
+                              EditRestorationItemProps
+                          >
+                            key={`${item.id}`}
+                            {...defaultDirtyProps(item.id < 0)}
+                            as={AddRemoveItem}
+                            {...props}
+                            dataTestId={`dirty-component-${item.id}`}
+                          />
+                        );
+                      }}
+                    </AddRemove>
+                  )}
                 </>
               )}
             </>
@@ -315,14 +347,14 @@ const EditRestorationItem = ({
   const [show, setShow] = useState(false);
 
   const onLinkChange = (value: Annotation, i: number) => {
-    const links = propItem.links;
+    const links = propItem.links.slice();
     links[i] = value;
     changePropertyItem(propItem, 'links', links);
   };
 
   const onAddLink = () => {
     const links = propItem.links.slice();
-    links.push({ link: 'new link' });
+    links.push({ link: 'https://' });
     changePropertyItem(propItem, 'links', links);
   };
 
@@ -332,17 +364,28 @@ const EditRestorationItem = ({
     changePropertyItem(propItem, 'links', links);
   };
 
-  const onDateChange = (start: Date, end?: Date) => {
-    const newItem = changePropertyItem(propItem, 'date', start);
-    if (end) {
-      changePropertyItem(newItem, 'endDate', end);
-    }
+  const dateType = getDateType(propItem.date);
+  const setDates = (date: string | null, endDate: string | null) =>
+    onSaveProp({ ...propItem, date, endDate });
+
+  const onDateChange = (start: string, end: string) =>
+    setDates(
+      withDateType(start, dateType),
+      dateType === 'EXACT' && end !== start ? end : null
+    );
+
+  const onDateRemove = () => setDates(null, null);
+
+  const onDateTypeChange = (type: TimelineDateType) => {
+    if (!propItem.date) return;
+    setDates(
+      withDateType(propItem.date, type),
+      type === 'EXACT' ? propItem.endDate : null
+    );
   };
 
-  const onDateRemove = () => {
-    const newItem = changePropertyItem(propItem, 'date', null);
-    changePropertyItem(newItem, 'endDate', null);
-  };
+  // The calendar needs a day, also when only the month or year is known
+  const startDay = propItem.date && withDateType(propItem.date, 'EXACT');
 
   const onEditLocationClick = () => {
     setShow(true);
@@ -422,22 +465,24 @@ const EditRestorationItem = ({
         <Label label="Date" className="my-1 mr-1 inline-block">
           <RemoveField onRemove={onDateRemove} value={!!propItem.date}>
             <DateRangePicker
-              start={propItem.date}
-              end={propItem.endDate || propItem.date}
+              start={startDay}
+              end={propItem.endDate ?? startDay}
               onChange={onDateChange}
             />
           </RemoveField>
         </Label>
-        <Label label="Date Type" className="my-1">
-          <Dropdown
-            items={Object.values(TimelineDateType).map((type) => ({
-              name: type,
-              id: type,
-            }))}
-            initialValue={propItem.type}
-            onChange={(value) => changePropertyItem(propItem, 'type', value.id)}
-          />
-        </Label>
+        {propItem.date && (
+          <Label label="Date Type" className="my-1">
+            <Dropdown
+              items={Object.values(TimelineDateType).map((type) => ({
+                name: type,
+                id: type,
+              }))}
+              initialValue={dateType}
+              onChange={(value) => onDateTypeChange(value.id)}
+            />
+          </Label>
+        )}
         <Input
           include={Label}
           label="Subcategory"

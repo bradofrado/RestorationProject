@@ -5,6 +5,7 @@ import { type EditableDeleteableComponentProps } from '~/utils/components/edit/e
 import { type PolymorphicComponentProps } from '~/utils/types/polymorphic';
 import Button from '~/utils/components/base/buttons/button';
 import { getClass } from '~/utils/utils';
+import { describeEditError } from './describe-edit-error';
 type DirtComponentOtherProps = {
   showCancel?: boolean;
   overrideDelete?: boolean;
@@ -52,6 +53,8 @@ export const DirtyComponent = <
     dirty ? { state: true, type: 'edit', data } : { state: false }
   );
   const [currData, setCurrData] = useState<K>(data);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string>();
 
   useEffect(() => setCurrData(data), [data]);
 
@@ -72,18 +75,27 @@ export const DirtyComponent = <
     setCurrData(data);
   };
 
-  const onSave = () => {
+  const onSave = async () => {
     if (!dirtyState.state) return;
-    if (dirtyState.type == 'edit') {
-      onEditProps(dirtyState.data);
-    } else {
-      onDeleteProps();
+    setIsSaving(true);
+    setError(undefined);
+    try {
+      // These can return a promise, and what was typed stays until it is saved
+      await Promise.resolve(
+        dirtyState.type == 'edit'
+          ? onEditProps(dirtyState.data)
+          : onDeleteProps()
+      );
+      setDirtyState({ state: false });
+    } catch (error) {
+      setError(describeEditError(error));
     }
-    setDirtyState({ state: false });
+    setIsSaving(false);
   };
 
   const onCancel = () => {
     setCurrData(data);
+    setError(undefined);
     setDirtyState({ state: false });
   };
 
@@ -102,7 +114,14 @@ export const DirtyComponent = <
           data-testid="dirty-state-delete"
         ></div>
       )}
-      <Component {...componentProps} />
+      <fieldset disabled={isSaving}>
+        <Component {...componentProps} />
+      </fieldset>
+      {error && (
+        <p role="alert" className="mx-4 my-1 text-red">
+          {error}
+        </p>
+      )}
       {dirtyState.state && (
         <div
           className={getClass(
@@ -111,11 +130,20 @@ export const DirtyComponent = <
           )}
         >
           {showCancel && (
-            <Button className="mx-1" mode="secondary" onClick={onCancel}>
+            <Button
+              className="mx-1"
+              mode="secondary"
+              disabled={isSaving}
+              onClick={onCancel}
+            >
               Cancel
             </Button>
           )}
-          <Button mode="primary" onClick={onSave}>
+          <Button
+            mode="primary"
+            disabled={isSaving}
+            onClick={() => void onSave()}
+          >
             Save
           </Button>
         </div>

@@ -1,56 +1,83 @@
 import { translatePrismaToTimelineCategory } from '~/server/dao/categoriesDAO';
-import { type Db } from '~/server/db';
+import { type Db, inTransaction } from '~/server/db';
 import {
-  type TimelineCategory,
+  type TopicFields,
+  type UpdateTopic,
   TimelineCategoryArgs,
 } from '~/utils/types/timeline';
 import { type Actor, requireEditor } from './actor';
-import { translateTimelineItemToPrisma } from './events';
+import { isPrismaError, ServiceError } from './error';
 
 interface TopicRequest {
   db: Db;
   actor: Actor;
 }
 
+const createNotFound = () =>
+  new ServiceError('NOT_FOUND', 'This topic does not exist');
+
+const rejectUsedName = (error: unknown): never => {
+  throw isPrismaError(error, 'P2002')
+    ? new ServiceError(
+        'BAD_REQUEST',
+        'Another topic, maybe a deleted one, already has this name'
+      )
+    : error;
+};
+
+const checkPage = async (db: Db, pageId: string | null | undefined) => {
+  if (pageId == null) return;
+  const page = await db.page.findUnique({
+    where: { id: pageId },
+    select: { id: true },
+  });
+  if (!page) throw new ServiceError('BAD_REQUEST', 'There is no such essay');
+};
+
 export const createTopic = async ({
   db,
   actor,
   topic,
-}: TopicRequest & { topic: TimelineCategory }) => {
+}: TopicRequest & { topic: TopicFields }) => {
   requireEditor(actor);
-  const category = await db.timelineCategory.create({
-    data: {
-      name: topic.name,
-      pageId: topic.pageId,
-      color: topic.color,
-      items: {
-        create: topic.items.map((x) => translateTimelineItemToPrisma(x)),
-      },
-    },
-    ...TimelineCategoryArgs,
+  return await inTransaction(db, async (tx) => {
+    await checkPage(tx, topic.pageId);
+    const category = await tx.timelineCategory
+      .create({ data: topic, ...TimelineCategoryArgs })
+      .catch(rejectUsedName);
+    return translatePrismaToTimelineCategory(category, true);
   });
-  return translatePrismaToTimelineCategory(category);
 };
 
+/** Changes only the given fields, unless someone changed the topic since */
 export const updateTopic = async ({
   db,
   actor,
-  topic,
-}: TopicRequest & { topic: TimelineCategory }) => {
+  topic: { id, version, ...fields },
+}: TopicRequest & { topic: UpdateTopic }) => {
   requireEditor(actor);
-  const category = await db.timelineCategory.update({
-    data: {
-      name: topic.name,
-      page: {
-        connect: topic.pageId ? { id: topic.pageId } : undefined,
-        disconnect: topic.pageId == null ? true : undefined,
-      },
-      color: topic.color,
-    },
-    where: { id: topic.id },
-    ...TimelineCategoryArgs,
+  return await inTransaction(db, async (tx) => {
+    await checkPage(tx, fields.pageId);
+    const { count } = await tx.timelineCategory
+      .updateMany({
+        where: { id, version },
+        data: { ...fields, version: { increment: 1 } },
+      })
+      .catch(rejectUsedName);
+
+    const category = await tx.timelineCategory.findUnique({
+      where: { id },
+      ...TimelineCategoryArgs,
+    });
+    if (!category) throw createNotFound();
+    if (!count) {
+      throw new ServiceError(
+        'CONFLICT',
+        'Someone else changed this topic. Copy anything you need, then reload the page to see their version'
+      );
+    }
+    return translatePrismaToTimelineCategory(category, true);
   });
-  return translatePrismaToTimelineCategory(category);
 };
 
 /** Deletes a topic, or brings it back */
@@ -61,5 +88,9 @@ export const setTopicDeleted = async ({
   isDeleted,
 }: TopicRequest & { id: number; isDeleted: boolean }) => {
   requireEditor(actor);
-  await db.timelineCategory.update({ data: { isDeleted }, where: { id } });
+  const { count } = await db.timelineCategory.updateMany({
+    where: { id },
+    data: { isDeleted, version: { increment: 1 } },
+  });
+  if (!count) throw createNotFound();
 };

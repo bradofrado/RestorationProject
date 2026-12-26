@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+
 type ServiceErrorCode =
   | 'UNAUTHORIZED'
   | 'BAD_REQUEST'
@@ -11,3 +13,7 @@ export class ServiceError extends Error {
     this.name = 'ServiceError';
   }
 }
+
+/** https://www.prisma.io/docs/orm/reference/error-reference */
+export const isPrismaError = (error: unknown, code: string) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;

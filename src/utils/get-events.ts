@@ -1,7 +1,7 @@
 import { hasTopic, type PublicEvent, type TopicCount } from './events';
+import { formatEventDate, getYear } from './event-date';
 import { getSource } from './sources';
 import { type TimelineCategory } from './types/timeline';
-import { DateFormat } from './utils';
 
 const getTopicName = (name: string) =>
   name === 'D&C/Revelations' ? 'Revelations' : name;
@@ -15,7 +15,7 @@ export const getEvents = (categories: TimelineCategory[]): PublicEvent[] => {
 
   for (const category of categories) {
     const topic = { id: category.id, name: getTopicName(category.name) };
-    for (const { id, date, endDate, type, text, links } of category.items) {
+    for (const { id, date, endDate, sortTime, text, links } of category.items) {
       if (!date) continue;
 
       const event = events.get(id);
@@ -26,9 +26,9 @@ export const getEvents = (categories: TimelineCategory[]): PublicEvent[] => {
 
       events.set(id, {
         id,
-        time: date.getTime(),
-        year: date.getUTCFullYear(),
-        date: DateFormat.event({ date, endDate, type }),
+        time: sortTime ?? 0,
+        year: getYear(date),
+        date: formatEventDate(date, endDate),
         text,
         topics: [topic],
         sources: links.map(getSource),

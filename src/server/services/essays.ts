@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { type Prisma } from '@prisma/client';
 import { type Db, inTransaction } from '~/server/db';
 import { isSameDocument } from '~/server/dao/essayDAO';
 import { type EssayDetails } from '~/utils/essay-document/details';
@@ -7,7 +7,7 @@ import {
   type EssayDocumentBlock,
 } from '~/utils/essay-document/schema';
 import { type Actor, requireEditor } from './actor';
-import { ServiceError } from './error';
+import { isPrismaError, ServiceError } from './error';
 
 const createConflict = () =>
   new ServiceError('CONFLICT', 'This essay was changed somewhere else');
@@ -117,9 +117,6 @@ export const deleteEssay = async ({ db, actor, pageId }: EssayRequest) => {
   requireEditor(actor);
   return await updatePage({ db, pageId, data: { isDeleted: true } });
 };
-
-const isPrismaError = (error: unknown, code: string) =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 
 const rejectUsedUrl = (error: unknown): never => {
   throw isPrismaError(error, 'P2002')

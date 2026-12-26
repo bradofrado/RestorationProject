@@ -1,5 +1,7 @@
+import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { getCategories, getCategory } from '~/server/dao/categoriesDAO';
+import { revalidateEvents } from '~/server/revalidate';
 import { websiteActor } from '~/server/services/actor';
 import {
   createEvent,
@@ -11,12 +13,16 @@ import {
   setTopicDeleted,
   updateTopic,
 } from '~/server/services/topics';
+import { canEdit } from '~/utils/can-edit';
 import {
-  RestorationTimelineItemSchema,
-  TimelineCategorySchema,
+  eventFieldsSchema,
+  topicFieldsSchema,
+  updateEventSchema,
+  updateTopicSchema,
 } from '~/utils/types/timeline';
-import { createTRPCRouter, editableProcedure, publicProcedure } from '../trpc';
+import { createTRPCRouter, protectedProcedure, publicProcedure } from '../trpc';
 
+// The services check who may change something
 export const timelineRouter = createTRPCRouter({
   getCategory: publicProcedure
     .input(z.number())
@@ -34,39 +40,44 @@ export const timelineRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       await ctx.logger.info(`GetCategories`, ctx.session?.user);
 
-      const categories = await getCategories(ctx.prisma, input.includeDeleted);
-
-      return categories;
+      if (input.includeDeleted && !canEdit(ctx.session)) {
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Only editors and admins can see deleted topics',
+        });
+      }
+      return await getCategories(ctx.prisma, input.includeDeleted);
     }),
-  createCategory: editableProcedure
-    .input(TimelineCategorySchema)
+  createCategory: protectedProcedure
+    .input(topicFieldsSchema)
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info(
-        `CreateCategory: ${JSON.stringify(input)}`,
-        ctx.session.user
-      );
+      await ctx.logger.info('CreateCategory', ctx.session.user);
 
-      return await createTopic({
+      const topic = await createTopic({
         db: ctx.prisma,
         actor: websiteActor(ctx.session),
         topic: input,
       });
+      await revalidateEvents(ctx.prisma);
+      return topic;
     }),
-  updateCategory: editableProcedure
-    .input(TimelineCategorySchema)
+  updateCategory: protectedProcedure
+    .input(updateTopicSchema)
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(
-        `UpdateCategory: ${JSON.stringify(input)}`,
+        `UpdateCategory: ${input.id}, version ${input.version}`,
         ctx.session.user
       );
 
-      return await updateTopic({
+      const topic = await updateTopic({
         db: ctx.prisma,
         actor: websiteActor(ctx.session),
         topic: input,
       });
+      await revalidateEvents(ctx.prisma);
+      return topic;
     }),
-  deleteCategory: editableProcedure
+  deleteCategory: protectedProcedure
     .input(
       z.object({
         id: z.number(),
@@ -81,36 +92,38 @@ export const timelineRouter = createTRPCRouter({
         actor: websiteActor(ctx.session),
         ...input,
       });
+      await revalidateEvents(ctx.prisma);
     }),
-  createTimeline: editableProcedure
-    .input(RestorationTimelineItemSchema)
+  createTimeline: protectedProcedure
+    .input(eventFieldsSchema)
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info(
-        `CreateTimeline: ${JSON.stringify(input)}`,
-        ctx.session.user
-      );
+      await ctx.logger.info('CreateTimeline', ctx.session.user);
 
-      return await createEvent({
+      const event = await createEvent({
         db: ctx.prisma,
         actor: websiteActor(ctx.session),
         event: input,
       });
+      await revalidateEvents(ctx.prisma);
+      return event;
     }),
-  updateTimeline: editableProcedure
-    .input(RestorationTimelineItemSchema)
+  updateTimeline: protectedProcedure
+    .input(updateEventSchema)
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(
-        `UpdateTimeline: ${JSON.stringify(input)}`,
+        `UpdateTimeline: ${input.id}, version ${input.version}`,
         ctx.session.user
       );
 
-      return await updateEvent({
+      const event = await updateEvent({
         db: ctx.prisma,
         actor: websiteActor(ctx.session),
         event: input,
       });
+      await revalidateEvents(ctx.prisma);
+      return event;
     }),
-  deleteTimeline: editableProcedure
+  deleteTimeline: protectedProcedure
     .input(z.number())
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(`DeleteTimeline: ${input}`, ctx.session.user);
@@ -120,5 +133,6 @@ export const timelineRouter = createTRPCRouter({
         actor: websiteActor(ctx.session),
         id: input,
       });
+      await revalidateEvents(ctx.prisma);
     }),
 });
