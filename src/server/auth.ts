@@ -68,10 +68,7 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
-        const user = await login({ input: credentials, db: prisma });
-        console.log(user);
-
-        return user;
+        return await login({ input: credentials, db: prisma });
       },
     }),
     /**
