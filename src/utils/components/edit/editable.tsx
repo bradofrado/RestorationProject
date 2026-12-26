@@ -38,10 +38,6 @@ export type ButtonIcon =
     }
   | JSX.Element;
 
-export type ContentEditableComponent = {
-  contentEditable?: boolean | 'true' | 'false';
-};
-
 function Editable<T extends ElementType>({
   children,
   as,

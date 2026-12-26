@@ -2,13 +2,8 @@ import { formatEventDate } from '~/utils/event-date';
 import { groupBySubcategory } from '~/utils/timeline-items';
 import { Citations } from '../Timeline/citations';
 import { type RestorationTimelineItem } from '~/utils/types/timeline';
-import {
-  type ContentEditable,
-  type ContentEditableBlur,
-} from '../blocks/utils/types';
-import React, { type CSSProperties, type ReactNode } from 'react';
-import { AnnotationComponentProvider } from '../blocks/annotation/annotation-component-provider';
-import { AnnotationMarkdown } from '../blocks/annotation/annotation-markdown';
+import { type CSSProperties, type ReactNode } from 'react';
+import { PublishedText } from '../blocks/annotation/published-text';
 import { type Annotation as AnnotationType } from '~/utils/types/annotation';
 
 interface QuoteGroupsProps {
@@ -44,72 +39,35 @@ export const QuoteGroups = ({ items }: QuoteGroupsProps) => {
   );
 };
 
-type DisplayListProps<T extends ListItem> = DisplayListComponentPassthrough<T>;
-export const DisplayList = <T extends ListItem>({
-  items,
-  ListComponent,
-  contentEditable,
-  onBlur,
-  ...rest
-}: DisplayListProps<T>) => {
-  return (
-    <>
-      <ul className="list-disc space-y-2 py-2 pl-6 sm:px-10">
-        {items.map((item, i) => {
-          if (contentEditable === true || contentEditable === 'true') {
-            return (
-              <AnnotationComponentProvider
-                key={i}
-                value={item.text}
-                onChange={(value) => onBlur?.(value, i)}
-              >
-                {({ onBlur: onAnnotationBlur }) => (
-                  <ListComponent
-                    item={item}
-                    contentEditable={contentEditable}
-                    onBlur={onAnnotationBlur}
-                    {...rest}
-                  />
-                )}
-              </AnnotationComponentProvider>
-            );
-          }
-          return <ListComponent key={i} item={item} {...rest} />;
-        })}
-      </ul>
-    </>
-  );
-};
-
 type ListItem = {
   text: string;
 };
 
-export type DisplayListComponentPassthrough<T extends ListItem> = {
-  ListComponent: DisplayListItemComponent<T>;
+type ListItemComponent<T extends ListItem> = (props: {
+  item: T;
+}) => JSX.Element;
+
+interface DisplayListProps<T extends ListItem> {
   items: T[];
-} & ContentEditableBlur;
+  ListComponent: ListItemComponent<T>;
+}
 
-type DisplayListItemComponent<T extends ListItem> = (
-  props: { item: T; style?: CSSProperties } & ContentEditable & {
-      onBlur?: (e: React.FocusEvent) => void;
-    }
-) => JSX.Element;
+export const DisplayList = <T extends ListItem>({
+  items,
+  ListComponent,
+}: DisplayListProps<T>) => (
+  <ul className="list-disc space-y-2 py-2 pl-6 sm:px-10">
+    {items.map((item, i) => (
+      <ListComponent key={i} item={item} />
+    ))}
+  </ul>
+);
 
-export const DisplayListItem: DisplayListItemComponent<{ text: string }> =
-  function ({ item, contentEditable, onBlur, style }) {
-    return (
-      <li
-        onBlur={onBlur}
-        contentEditable={contentEditable}
-        suppressContentEditableWarning
-        style={style}
-        key={item.text}
-      >
-        <AnnotationMarkdown text={item.text} />
-      </li>
-    );
-  };
+export const DisplayListItem: ListItemComponent<ListItem> = ({ item }) => (
+  <li>
+    <PublishedText text={item.text} />
+  </li>
+);
 
 interface QuoteCardProps {
   /** Who said it, and when */
@@ -168,12 +126,12 @@ const TimelineQuoteCard = ({ item }: { item: RestorationTimelineItem }) => {
   );
 };
 
-export const TimelineListItem: DisplayListItemComponent<
-  RestorationTimelineItem
-> = ({ item, contentEditable: _, ...rest }) => {
+export const TimelineListItem: ListItemComponent<RestorationTimelineItem> = ({
+  item,
+}) => {
   const { quote, name } = splitQuote(item.text);
   return (
-    <li {...rest}>
+    <li>
       <span className={name ? 'italic' : undefined}>{quote}</span>
       <span> – {getQuoteSource(item, name)}</span>
       <Citations links={item.links} />

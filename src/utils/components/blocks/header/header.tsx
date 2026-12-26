@@ -1,22 +1,16 @@
 'use client';
 
 import { decode } from 'entities';
-import Header, {
-  HeaderLevelsSchema,
-  type HeaderProps,
-} from '../../base/header';
+import { HeaderLevelsSchema } from '../../base/header';
 import { useParseSettings } from '../utils/parse-settings';
 import { SettingsComponentSettingsSchema } from '../utils/settings-component';
 import { type DataComponent } from '../utils/types';
-import { type z } from 'zod';
 import { type ComponentProps, type FC } from 'react';
-import { useAnnotationLink } from '../../event-page/annotation-provider';
-import { useBlockStyle } from '../utils/use-block-style';
+import { getBlockStyle } from '../utils/block-style';
 
 export const HeaderSettingsSchema = SettingsComponentSettingsSchema.extend({
   level: HeaderLevelsSchema,
 });
-export type HeaderSettings = z.infer<typeof HeaderSettingsSchema>;
 
 /** A header of a published essay */
 export const PublishedHeader = ({
@@ -36,33 +30,21 @@ export const PublishedHeader = ({
   );
 };
 
-export const HeaderBlock: FC<DataComponent & HeaderProps> = ({
+export const HeaderBlock: FC<DataComponent & { id?: string }> = ({
   data,
-  ...rest
+  id,
 }) => {
   const settings = useParseSettings(data.properties, HeaderSettingsSchema, {
     level: 2,
   });
-  const style = useBlockStyle(settings);
-  const { isPublished } = useAnnotationLink();
-
-  if (isPublished) {
-    return (
-      <PublishedHeader {...rest} level={settings.level} style={style}>
-        {decode(data?.content ?? '')}
-      </PublishedHeader>
-    );
-  }
 
   return (
-    <Header
-      className="py-2"
+    <PublishedHeader
+      id={id}
       level={settings.level}
-      key={data?.content}
-      style={style}
-      {...rest}
+      style={getBlockStyle(settings)}
     >
-      {data?.content}
-    </Header>
+      {decode(data.content)}
+    </PublishedHeader>
   );
 };

@@ -7,22 +7,20 @@ import {
   useCallback,
   useMemo,
   useRef,
-  type RefObject,
 } from 'react';
 import { type Footnote } from '~/utils/essay';
 import { type Annotation } from '~/utils/types/annotation';
 import { annotationKey } from '../blocks/annotation/inline-annotations';
 
 const AnnotationLinkContext = createContext<{
-  annotationLinksRef: RefObject<Record<string, number>>;
   updateAnnotationLink: (link: Annotation) => number;
   footnotes?: Footnote[];
-}>({ annotationLinksRef: { current: {} }, updateAnnotationLink: () => 0 });
+}>({ updateAnnotationLink: () => 0 });
 
 type AnnotationProviderProps = PropsWithChildren<{
   /**
    * The numbered notes of a published essay. Citations then link to these
-   * instead of opening a popover, and blocks ignore their saved colors.
+   * instead of opening a popover.
    */
   footnotes?: Footnote[];
 }>;
@@ -62,22 +60,17 @@ export const AnnotationLinkProvider = ({
   );
 
   return (
-    <AnnotationLinkContext.Provider
-      value={{ annotationLinksRef, updateAnnotationLink, footnotes }}
-    >
+    <AnnotationLinkContext.Provider value={{ updateAnnotationLink, footnotes }}>
       {children}
     </AnnotationLinkContext.Provider>
   );
 };
 
 export const useAnnotationLink = () => {
-  const { annotationLinksRef, updateAnnotationLink, footnotes } = useContext(
-    AnnotationLinkContext
-  );
+  const { updateAnnotationLink, footnotes } = useContext(AnnotationLinkContext);
 
   return {
     annotate: updateAnnotationLink,
-    annotationLinksRef,
     footnotes,
     isPublished: footnotes !== undefined,
   };

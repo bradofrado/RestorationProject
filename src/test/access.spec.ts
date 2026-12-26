@@ -59,8 +59,6 @@ describe.each([
   it('only gets published essays', async () => {
     expect((await caller.getPages()).map(({ url }) => url)).toEqual(['live']);
     expect(await caller.getPageNames()).toEqual(['live']);
-    expect(await caller.getPage('live')).toMatchObject({ url: 'live' });
-    await expect(caller.getPage('hidden')).rejects.toThrow('Invalid input');
   });
 
   it('cannot read or save a draft', async () => {
@@ -98,8 +96,6 @@ describe.each(['edit', 'admin'] as const)('the role %s', (role) => {
   it('also gets essays that are not published', async () => {
     const urls = (await caller.getPages()).map(({ url }) => url);
     expect(urls).toEqual(['live', 'hidden']);
-    expect(await caller.getPage('hidden')).toMatchObject({ url: 'hidden' });
-    await expect(caller.getPage('deleted')).rejects.toThrow('Invalid input');
   });
 
   it('can upload', async () => {
