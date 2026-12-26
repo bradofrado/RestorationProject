@@ -1,6 +1,5 @@
 import { type PropsOf } from '~/utils/types/polymorphic';
 import { z } from 'zod';
-import { type ContentEditable } from '../blocks/utils/types';
 
 const HeaderLevelsArray = [1, 2, 3, 4, 5, 6] as const;
 export const HeaderLevelsSchema = z.custom<HeaderLevels>(
@@ -14,7 +13,7 @@ type Headers = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 export type HeaderProps = {
   level?: HeaderLevels;
   className?: string;
-} & React.PropsWithChildren<ContentEditable> &
+} & React.PropsWithChildren &
   PropsOf<Headers>;
 
 const Header = ({

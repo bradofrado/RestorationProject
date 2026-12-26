@@ -4,7 +4,7 @@ const createJestConfig = nextJest({
   dir: './',
 });
 
-module.exports = createJestConfig({
+const createConfig = createJestConfig({
   // The root of your source code, typically /src
   // `<rootDir>` is a token Jest substitutes
   roots: ['<rootDir>/src'],
@@ -28,6 +28,15 @@ module.exports = createJestConfig({
     '^~/(.*)$': '<rootDir>/src/$1',
     // Without this, user-event and react use two copies and miss act()
     '^@testing-library/dom$': '<rootDir>/node_modules/@testing-library/dom',
+    // This one can only be imported, and Jest requires packages
+    '^@handlewithcare/prosemirror-inputrules$':
+      '<rootDir>/node_modules/@handlewithcare/prosemirror-inputrules/dist/index.js',
   },
   testTimeout: 15000,
+});
+
+module.exports = async () => ({
+  ...(await createConfig()),
+  // The essay editor's packages only ship as ES modules, which Jest cannot run
+  transformIgnorePatterns: [],
 });

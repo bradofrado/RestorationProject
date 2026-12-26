@@ -5,8 +5,8 @@ import { SettingsComponentSettingsSchema } from '../utils/settings-component';
 import { DataComponent } from '../utils/types';
 import { PropsOf } from '~/utils/types/polymorphic';
 import { FC } from 'react';
-import { useBlockStyle } from '../utils/use-block-style';
-import { AnnotationMarkdown } from '../annotation/annotation-markdown';
+import { getBlockStyle } from '../utils/block-style';
+import { PublishedText } from '../annotation/published-text';
 
 export const ParagraphBlock: FC<DataComponent & PropsOf<'p'>> = ({
   data,
@@ -17,7 +17,7 @@ export const ParagraphBlock: FC<DataComponent & PropsOf<'p'>> = ({
     SettingsComponentSettingsSchema,
     {}
   );
-  const style = useBlockStyle(settings);
+  const style = getBlockStyle(settings);
 
   return (
     <>
@@ -27,7 +27,7 @@ export const ParagraphBlock: FC<DataComponent & PropsOf<'p'>> = ({
         style={style}
         {...rest}
       >
-        {data.content ? <AnnotationMarkdown text={data.content} /> : 'Text'}
+        {data.content ? <PublishedText text={data.content} /> : 'Text'}
       </p>
     </>
   );

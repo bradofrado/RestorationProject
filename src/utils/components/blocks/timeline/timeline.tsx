@@ -7,7 +7,7 @@ import { useGetCategory } from '~/utils/services/TimelineService';
 import { useParseSettings } from '../utils/parse-settings';
 import { Placeholder } from '../utils/placeholder';
 import { selectItems } from '~/utils/timeline-items';
-import { useBlockStyle } from '../utils/use-block-style';
+import { getBlockStyle } from '../utils/block-style';
 import CondensedTimeline from '../../Timeline/CondensedTimeline';
 import { type FC } from 'react';
 import z from 'zod';
@@ -23,7 +23,7 @@ export const TimelineBlock: FC<DataComponent> = ({ data, className }) => {
     timelineBlockSettingsSchema,
     { dotColor: '#ad643a' }
   );
-  const style = useBlockStyle(settings);
+  const style = getBlockStyle(settings);
   const query = useGetCategory(Number(data?.content));
 
   if (query.isLoading || query.isError) {

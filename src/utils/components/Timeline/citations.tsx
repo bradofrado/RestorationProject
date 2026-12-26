@@ -4,7 +4,7 @@ import { useAnnotationLink } from '../event-page/annotation-provider';
 import { FootnoteLink } from '../event-page/footnotes';
 import { Annotation } from './annotation';
 
-/** Footnote numbers in a published essay, and popovers in the editor */
+/** Footnote numbers in a published essay, and popovers elsewhere */
 export const Citations = ({ links }: { links: AnnotationType[] }) => {
   const { annotate, isPublished } = useAnnotationLink();
   if (!links.length) return null;

@@ -6,9 +6,9 @@ import { QuoteCard } from '../../event-page/display-list';
 import z from 'zod';
 import { SettingsComponentSettingsSchema } from '../utils/settings-component';
 import { useParseSettings } from '../utils/parse-settings';
-import { useBlockStyle } from '../utils/use-block-style';
+import { getBlockStyle } from '../utils/block-style';
 import { annotationLinkSchema } from '../annotation/constants';
-import { AnnotationMarkdown } from '../annotation/annotation-markdown';
+import { PublishedText } from '../annotation/published-text';
 
 export const quoteBlockSettingsSchema = SettingsComponentSettingsSchema.extend({
   quote: z.string(),
@@ -24,7 +24,7 @@ export const QuoteBlock: FC<DataComponent> = ({ data }) => {
     links: [],
   });
 
-  const style = useBlockStyle(settings);
+  const style = getBlockStyle(settings);
 
   const verses = useMemo(() => {
     if (!data.content) return [];
@@ -41,7 +41,7 @@ export const QuoteBlock: FC<DataComponent> = ({ data }) => {
       {settings.isVerse
         ? verses.map((verse, i) => (
             <span className="block [&:not(:first-child)]:mt-2" key={i}>
-              <AnnotationMarkdown text={verse} />
+              <PublishedText text={verse} />
             </span>
           ))
         : data.content}
