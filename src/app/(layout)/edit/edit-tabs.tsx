@@ -3,8 +3,18 @@ import { Suspense, type FC } from 'react';
 import TabControl, { type TabItem } from '~/utils/components/base/tab';
 import { EssayPicker } from '~/utils/components/essay-editor/essay-picker';
 import { EditTimelineItems } from '~/utils/components/edit/edit-timeline-items';
+import { HistoryView } from '~/utils/components/history/history-view';
+import { type HistoryFilter } from '~/utils/types/history';
 
-export const EditTabs: FC<{ tab: 'page' | 'timeline' }> = ({ tab }) => {
+const TABS = ['page', 'timeline', 'history'] as const;
+
+interface EditTabsProps {
+  tab: (typeof TABS)[number];
+  /** For the history */
+  filter?: HistoryFilter;
+}
+
+export const EditTabs: FC<EditTabsProps> = ({ tab, filter }) => {
   const tabItems: TabItem[] = [
     {
       label: 'Essays',
@@ -15,6 +25,11 @@ export const EditTabs: FC<{ tab: 'page' | 'timeline' }> = ({ tab }) => {
       label: 'Timeline Items',
       component: <EditTimelineItems />,
       href: '/edit/timelines',
+    },
+    {
+      label: 'History',
+      component: <HistoryView filter={filter} />,
+      href: '/edit/history',
     },
   ];
   return (
@@ -27,7 +42,7 @@ export const EditTabs: FC<{ tab: 'page' | 'timeline' }> = ({ tab }) => {
       </Link>
       <Suspense>
         <TabControl
-          selectedIndex={tab === 'page' ? 0 : 1}
+          selectedIndex={TABS.indexOf(tab)}
           items={tabItems}
           className="w-full px-2 py-6 sm:px-0"
         />
