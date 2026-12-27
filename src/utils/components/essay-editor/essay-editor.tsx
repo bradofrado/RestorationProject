@@ -96,7 +96,7 @@ const replaceDocument = (
 
 /** Text looks the same as in a published essay */
 const editorClass = [
-  '[&_.bn-editor]:font-sans [&_.bn-editor]:text-[16px]',
+  '[&_.bn-editor]:font-sans [&_.bn-editor]:text-lg',
   '[&_.bn-editor]:leading-[1.7] [&_.bn-editor]:text-ink',
   '[&_.bn-editor]:!outline-none',
   '[&_[data-content-type=heading]]:font-serif',
