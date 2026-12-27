@@ -1,5 +1,6 @@
 import { type Metadata, type NextPage } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { AppTabs } from '~/utils/components/contribute/app-tabs';
 import { CopyAddress } from '~/utils/components/contribute/copy-address';
 import { Band, PageTitle } from '~/utils/components/public/band';
@@ -31,7 +32,10 @@ const ContributePage: NextPage = () => (
           <p className="mb-3 leading-[1.6]">Both apps ask for this address:</p>
           <CopyAddress />
           <div className="mt-6">
-            <AppTabs />
+            {/* The build fails without this, because the tabs read the address */}
+            <Suspense>
+              <AppTabs />
+            </Suspense>
           </div>
         </section>
         <section className="mt-14">

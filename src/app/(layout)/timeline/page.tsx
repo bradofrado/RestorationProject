@@ -1,4 +1,5 @@
 import { type Metadata, type NextPage } from 'next';
+import { headers } from 'next/headers';
 import { Suspense } from 'react';
 import {
   getTimelineEvents,
@@ -6,7 +7,11 @@ import {
 } from '~/server/dao/timelineDAO';
 import { prisma } from '~/server/db';
 import { TimelineEvents } from '~/utils/components/Timeline/timeline-events';
-import { TimelineEventsSkeleton } from '~/utils/components/Timeline/timeline-skeleton';
+import {
+  TimelineEventsSkeleton,
+  TimelineSkeleton,
+} from '~/utils/components/Timeline/timeline-skeleton';
+import { QueryStateProvider } from '~/utils/components/hooks/query-state';
 import { TimelineView } from '~/utils/components/Timeline/timeline-view';
 import { type PublicEvent } from '~/utils/events';
 import { getOpening } from '~/utils/timeline-opening';
@@ -24,7 +29,7 @@ interface TimelineProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const Timeline: NextPage<TimelineProps> = async ({ searchParams }) => {
+const Timeline = async ({ searchParams }: TimelineProps) => {
   const [{ year, topic, event }, overview] = await Promise.all([
     searchParams,
     getTimelineOverview(prisma),
@@ -47,21 +52,38 @@ const Timeline: NextPage<TimelineProps> = async ({ searchParams }) => {
   const first = await getTimelineEvents(prisma, overview, firstEntries);
 
   return (
-    <TimelineView {...overview}>
-      <Suspense
-        fallback={
-          <>
-            <TimelineEvents events={first} isPartial />
-            {start + FIRST_EVENTS < inTopic.length && (
-              <TimelineEventsSkeleton />
-            )}
-          </>
-        }
-      >
-        <AllEvents events={all} />
-      </Suspense>
-    </TimelineView>
+    <QueryStateProvider>
+      <TimelineView {...overview}>
+        <Suspense
+          fallback={
+            <>
+              <TimelineEvents events={first} isPartial />
+              {start + FIRST_EVENTS < inTopic.length && (
+                <TimelineEventsSkeleton />
+              )}
+            </>
+          }
+        >
+          <AllEvents events={all} />
+        </Suspense>
+      </TimelineView>
+    </QueryStateProvider>
   );
 };
 
-export default Timeline;
+/**
+ * Someone who comes from another page sees a skeleton right away. Someone who
+ * opens the page itself gets the first events with it, also without JavaScript,
+ * which is why there is no `loading.tsx`.
+ */
+const TimelinePage: NextPage<TimelineProps> = async (props) => {
+  const isFromAnotherPage = (await headers()).get('sec-fetch-dest') === 'empty';
+  const timeline = <Timeline {...props} />;
+  return isFromAnotherPage ? (
+    <Suspense fallback={<TimelineSkeleton />}>{timeline}</Suspense>
+  ) : (
+    timeline
+  );
+};
+
+export default TimelinePage;
