@@ -13,7 +13,9 @@ import {
   type FoundDuplicate,
   updateEvents,
 } from '~/server/services/events';
+import { createTopic } from '~/server/services/topics';
 import { isEventDate } from '~/utils/event-date';
+import { DEFAULT_TOPIC_COLOR, type HexColor } from '~/utils/types/colors';
 import { getChangeUrl } from '~/utils/types/history';
 import { SUGGESTIONS_URL } from '~/utils/types/suggestions';
 import { getSiteUrl } from './config';
@@ -60,7 +62,7 @@ const eventFields = {
     .array(z.number().int())
     .min(1)
     .max(20)
-    .describe('The ids of its topics, from list_topics'),
+    .describe('The ids of its topics, from list_topics or create_topic'),
 };
 
 export const reason = text(500).describe(
@@ -192,6 +194,46 @@ const listTopicsTool = defineTool({
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: z.strictObject({}),
   run: async (_, { db }) => ({ topics: await listTopics(db) }),
+});
+
+const createTopicTool = defineTool({
+  name: 'create_topic',
+  title: 'Create a topic',
+  description:
+    'Creates an empty topic that events can be filed under, as one change that can be undone. Only for editors and admins of the site. Call list_topics first, and use a topic that is already there if one fits. Show the person the name and wait for a yes first.',
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  inputSchema: z.strictObject({
+    name: text(200).describe(
+      'A short name that readers see, such as Book of Mormon Translation'
+    ),
+    color: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/i, 'Must be a color such as #5583b4')
+      .optional()
+      .describe(
+        'The color of its events on the timeline, such as #5583b4. Leave it out unless the person wants a certain color.'
+      ),
+    reason,
+  }),
+  run: async ({ name, color, reason }, { db, actor }) => {
+    const { topic, changeId } = await createTopic({
+      db,
+      actor,
+      reason,
+      topic: {
+        name,
+        color: (color as HexColor | undefined) ?? DEFAULT_TOPIC_COLOR,
+        // Only the website can link a topic to an essay
+        pageId: null,
+      },
+    });
+    return { ...(await finish(db, changeId, false)), topicId: topic.id };
+  },
 });
 
 const addEventsTool = defineTool({
@@ -379,6 +421,7 @@ export const EVENT_TOOLS: Tool[] = [
   searchEventsTool,
   getEventsTool,
   listTopicsTool,
+  createTopicTool,
   addEventsTool,
   updateEventsTool,
   deleteEventsTool,

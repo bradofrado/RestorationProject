@@ -34,7 +34,7 @@ import { getChanges, toEventFields, toTopicFields } from './timeline-changes';
 import Modal from '../base/modal';
 import Button from '../base/buttons/button';
 import { ListSkeleton } from '../base/skeleton';
-import { type HexColor } from '~/utils/types/colors';
+import { DEFAULT_TOPIC_COLOR, type HexColor } from '~/utils/types/colors';
 import { MapSelector } from '../base/map-selector';
 import { type MapImage, maps } from '~/utils/types/maps';
 import Image from 'next/image';
@@ -107,7 +107,7 @@ export const EditTimelineItems = () => {
       name: 'New Category',
       pageId: pages[0]?.id ?? null,
       items: [],
-      color: '#f1635c',
+      color: DEFAULT_TOPIC_COLOR,
     };
     selectCategory(newCategory);
   };
