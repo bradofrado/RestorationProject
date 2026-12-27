@@ -72,7 +72,8 @@ const findLaterChanges = async (
       change: {
         id: { not: change.id },
         status: 'APPLIED',
-        createdAt: { gte: change.createdAt },
+        // A suggestion is sent long before it is applied
+        appliedAt: { gte: change.appliedAt ?? change.createdAt },
       },
     },
     select: {
@@ -81,7 +82,7 @@ const findLaterChanges = async (
       ...(entry.entityType !== 'essayDraft' && { before: true, after: true }),
       change: { select: laterChangeSelect },
     },
-    orderBy: { change: { createdAt: 'asc' } },
+    orderBy: { change: { appliedAt: 'asc' } },
   });
   return later
     .filter(({ entityType, before, after }) => {

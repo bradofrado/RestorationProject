@@ -86,7 +86,7 @@ The first lines it prints name the database and the kind of Clerk instance, so c
 
 ### **Claude (MCP server)**
 
-Admins can connect Claude to `/mcp` to find, add, change and delete timeline events. The code is in `src/server/mcp`: the tools call the same services as the website, and `guide.ts` is what Claude is told about the site. Everything it changes is in the history at `/edit/history`, and can be undone there.
+Anyone with an account can connect Claude to `/mcp` to find, add, change and delete timeline events. What editors and admins change is live right away. What anyone else sends is a suggestion, which readers cannot see until an admin approves it at `/edit/review`. The code is in `src/server/mcp`: the tools call the same services as the website, and `guide.ts` is what Claude is told about the site. Everything it changes is in the history at `/edit/history`, and can be undone there.
 
 It is off until `MCP_RESOURCE_URL` is set to the exact address that people connect to, such as `https://witnessesoftherestoration.com/mcp`. Clerk only accepts tokens that were issued for that address. In the Clerk dashboard:
 
@@ -97,6 +97,8 @@ It is off until `MCP_RESOURCE_URL` is set to the exact address that people conne
 Then add the address as a custom connector in Claude, or run `claude mcp add --transport http witnesses https://witnessesoftherestoration.com/mcp` and sign in with `/mcp` in Claude Code.
 
 To try it locally, set `MCP_RESOURCE_URL="http://localhost:3000/mcp"` and use Claude Code, because Claude on the web cannot reach your computer.
+
+To stop someone, ban them in Clerk. Every call to `/mcp` asks Clerk whether the person is banned, because a token that Claude already has stays valid for up to a day.
 
 ### **Stack**
 

@@ -5,6 +5,7 @@ import { timelineRouter } from './routers/timeline';
 import { imageRouter } from './routers/image';
 import { historyRouter } from './routers/history';
 import { peopleRouter } from './routers/people';
+import { suggestionsRouter } from './routers/suggestions';
 
 /**
  * This is the primary router for your server.
@@ -18,6 +19,7 @@ export const appRouter = createTRPCRouter({
   image: imageRouter,
   history: historyRouter,
   people: peopleRouter,
+  suggestions: suggestionsRouter,
 });
 
 // export type definition of API

@@ -6,13 +6,13 @@ import {
   type ToolAnnotations,
 } from '@modelcontextprotocol/server';
 import { type z } from 'zod4';
+import { REFUSALS } from '~/server/accounts';
 import { getAccountOf } from '~/server/auth';
 import { type Db, prisma } from '~/server/db';
 import { logger } from '~/server/logger';
 import { type Actor } from '~/server/services/actor';
 import { ServiceError } from '~/server/services/error';
 import { getClientName } from './client-name';
-import { ALLOWED_ROLES } from './config';
 
 interface ToolContext {
   db: Db;
@@ -42,20 +42,22 @@ const createError = (text: string): CallToolResult => ({
 const describeRefusal = ({ message, path }: ServiceError) =>
   path.length ? `${path.join('.')}: ${message}` : message;
 
-/** Reads the role again on every call, so that lowering it works right away */
+/**
+ * Reads the role again on every call, so that lowering it works right away. A
+ * ban has to be asked for too: Clerk's tokens for apps are valid for a day, and
+ * are checked without asking Clerk. If Clerk does not answer, the call fails.
+ */
 const getAccount = async (clerkId: string) => {
-  const { user, refusal } = await getAccountOf(clerkId, async () => {
-    const client = await clerkClient();
-    return await client.users.getUser(clerkId);
-  });
+  const client = await clerkClient();
+  const clerkUser = await client.users.getUser(clerkId);
+  if (clerkUser.banned) {
+    throw new ServiceError('UNAUTHORIZED', REFUSALS.banned);
+  }
+  const { user, refusal } = await getAccountOf(clerkId, () =>
+    Promise.resolve(clerkUser)
+  );
   if (!user) {
     throw new ServiceError('UNAUTHORIZED', refusal ?? 'There is no account');
-  }
-  if (!ALLOWED_ROLES.includes(user.role)) {
-    throw new ServiceError(
-      'UNAUTHORIZED',
-      'Only admins can use this for now. Nothing was read or changed'
-    );
   }
   return user;
 };

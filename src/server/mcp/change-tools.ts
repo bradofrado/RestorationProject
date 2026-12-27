@@ -7,8 +7,10 @@ import {
   undoChange,
   type UndoState,
 } from '~/server/services/undo';
+import { canEdit } from '~/utils/can-edit';
 import { getAuthorName } from '~/utils/change-author';
 import { getChangeUrl } from '~/utils/types/history';
+import { SUGGESTIONS_URL } from '~/utils/types/suggestions';
 import { getSiteUrl } from './config';
 import { reason } from './event-tools';
 import { defineTool, type Tool } from './tool';
@@ -32,7 +34,7 @@ const listChangesTool = defineTool({
   name: 'list_changes',
   title: 'List changes',
   description:
-    'Lists what people changed on the timeline, newest first. With mySuggestions, it lists what this person sent for review instead, with the notes of the reviewers.',
+    'Lists what people changed on the timeline, newest first. With mySuggestions, it lists what this person sent for review instead, with the notes of the reviewers. People who are not editors only get their own suggestions.',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: z.strictObject({
     mySuggestions: z
@@ -53,7 +55,9 @@ const listChangesTool = defineTool({
       .optional()
       .describe('The nextCursor of the last answer, for the next page'),
   }),
-  run: async ({ mySuggestions, ...input }, { db, actor }) => {
+  run: async ({ mySuggestions: isAsked, ...input }, { db, actor }) => {
+    // The history is for editors, as it is on the website
+    const mySuggestions = isAsked || !canEdit(actor);
     const { changes, nextCursor } = await getTimelineChanges({
       db,
       viewerId: actor.userId,
@@ -69,13 +73,15 @@ const listChangesTool = defineTool({
         what: change.summary,
         reason: change.reason ?? undefined,
         reviewNote: mySuggestions ? change.reviewNote ?? undefined : undefined,
-        when: change.createdAt.toISOString(),
+        when: (mySuggestions
+          ? change.createdAt
+          : change.appliedAt ?? change.createdAt
+        ).toISOString(),
         isUndone: change.undoneBy !== null,
         eventIds: change.entries.map(({ entityId }) => Number(entityId)),
-        url:
-          change.status === 'APPLIED'
-            ? getSiteUrl(getChangeUrl(change.id))
-            : undefined,
+        url: getSiteUrl(
+          mySuggestions ? SUGGESTIONS_URL : getChangeUrl(change.id)
+        ),
       })),
       nextCursor,
     };
@@ -130,7 +136,7 @@ const undoChangeTool = defineTool({
   name: 'undo_change',
   title: 'Undo a change',
   description:
-    'Undoes all of a change that this person made. Without confirm, it only shows what would happen, so call it that way first and ask the person. Undoing an undo brings the change back.',
+    'Undoes all of a change that this person made, for editors and admins. Without confirm, it only shows what would happen, so call it that way first and ask the person. Undoing an undo brings the change back.',
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

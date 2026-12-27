@@ -23,7 +23,7 @@ const describeStatus = (isDeleted: boolean) =>
 
 type Values = Record<string, string | null>;
 
-const describeEvent = (event: CopyOf<'event'>, names: Names): Values => {
+export const describeEvent = (event: CopyOf<'event'>, names: Names): Values => {
   const { date, endDate, type, x, y, mapImage } = event;
   return {
     Text: event.text,

@@ -2,7 +2,7 @@ import { type Prisma } from '@prisma/client';
 import { prisma } from '~/server/db';
 import { type User, type UserRole } from '~/utils/types/auth';
 
-const ROLES: UserRole[] = ['user', 'edit', 'admin'];
+export const ROLES: UserRole[] = ['user', 'edit', 'admin'];
 
 export const createUser = (role: UserRole): User => ({
   id: `test-${role}`,

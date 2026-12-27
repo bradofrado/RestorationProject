@@ -1,10 +1,6 @@
 import { type McpAuthOptions } from '@clerk/mcp-tools/next';
 import { clerkClient } from '@clerk/nextjs/server';
 import { env } from '~/env.mjs';
-import { type UserRole } from '~/utils/types/auth';
-
-/** Release 5 opens it to everyone with an account, and removes this */
-export const ALLOWED_ROLES: UserRole[] = ['admin'];
 
 /** For the endpoint and its sign-in metadata, which have to agree */
 export const getAuthOptions = (resourceUrl: string) =>

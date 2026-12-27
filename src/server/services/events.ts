@@ -26,7 +26,7 @@ import {
   type PrismaTimelineItem,
   TimelineItemArgs,
 } from '~/utils/types/timeline';
-import { type Actor, requireEditor } from './actor';
+import { type Actor, mustSuggest, requireEditor } from './actor';
 import { ServiceError } from './error';
 
 interface EventRequest {
@@ -36,7 +36,10 @@ interface EventRequest {
 
 interface BatchRequest extends EventRequest {
   reason?: string;
-  /** Sends it for review instead of changing anything */
+  /**
+   * Sends it for review instead of changing anything. This always happens for
+   * people who are not editors.
+   */
   isSuggestion?: boolean;
 }
 
@@ -71,7 +74,7 @@ const takeOne = <T>([item]: T[]): T => {
   return item;
 };
 
-const checkDates = ({
+export const checkDates = ({
   date,
   endDate,
 }: Pick<EventFields, 'date' | 'endDate'>) => {
@@ -105,7 +108,7 @@ const checkDates = ({
   }
 };
 
-const checkLinks = (links: Links) => {
+export const checkLinks = (links: Links) => {
   links.forEach(({ link }, i) => {
     if (isWebLink(link)) return;
     throw new ServiceError(
@@ -206,7 +209,7 @@ interface NewEvent extends EventFields {
   quotes?: Quotes;
 }
 
-const addEvent = async (
+export const addEvent = async (
   scope: ChangeScope,
   actor: Actor,
   { quotes, date, endDate, links, topicIds, ...rest }: NewEvent,
@@ -236,6 +239,23 @@ const addEvent = async (
   return translatePrismaToTimelineItem(item, true);
 };
 
+/** Only admins and its author can read a suggestion before it is approved */
+const hideFrom = (
+  { userId, role }: Actor,
+  { authorId, ...duplicate }: LikelyDuplicate
+): FoundDuplicate => {
+  const { id, isSuggestion, because } = duplicate;
+  return !isSuggestion || role === 'admin' || authorId === userId
+    ? duplicate
+    : { id, isSuggestion, because };
+};
+/** Without the text when someone else suggested it */
+export type FoundDuplicate = Pick<
+  LikelyDuplicate,
+  'id' | 'isSuggestion' | 'because'
+> &
+  Partial<Omit<LikelyDuplicate, 'authorId'>>;
+
 /**
  * Adds all of the events as one change, or none of them. With
  * `notDuplicatesOf`, it looks for events that may already be there, and returns
@@ -246,17 +266,18 @@ export const createEvents = async ({
   actor,
   events,
   notDuplicatesOf,
+  isSuggestion: isAsked,
   ...options
 }: BatchRequest & {
   events: NewEvent[];
   notDuplicatesOf?: LikelyDuplicate['id'][];
 }) => {
-  requireEditor(actor);
+  const isSuggestion = isAsked || mustSuggest(actor);
   await forEachItem('events', events, (event) => {
     const { links, quotes = [] } = event;
     checkDates(event);
     checkLinks(links);
-    if (actor.via === 'MCP' && !links.length) {
+    if ((isSuggestion || actor.via === 'MCP') && !links.length) {
       throw new ServiceError('BAD_REQUEST', 'An event needs a link', ['links']);
     }
     checkQuotes(actor, quotes, { links, isClaimChanged: true });
@@ -274,23 +295,31 @@ export const createEvents = async ({
   const duplicates = similar?.map((list) =>
     list.filter(({ id }) => !notDuplicatesOf?.includes(id))
   );
-  if (duplicates?.some((list) => list.length)) return { duplicates };
+  if (duplicates?.some((list) => list.length)) {
+    return {
+      duplicates: duplicates.map((list) =>
+        list.map((duplicate) => hideFrom(actor, duplicate))
+      ),
+    };
+  }
 
   const { result, changeId } = await recordChange(
     actor,
-    { db, action: 'event.create', ...options },
+    { db, action: 'event.create', isSuggestion, ...options },
     (scope) =>
       forEachItem('events', events, (event, i) =>
         addEvent(scope, actor, event, similar?.[i])
       )
   );
-  return { events: result, changeId };
+  return { events: result, changeId, isSuggestion };
 };
 
+/** For the editor on the website, which shows the stored event */
 export const createEvent = async ({
   event,
   ...request
 }: EventRequest & { event: EventFields }) => {
+  requireEditor(request.actor);
   const { events = [] } = await createEvents({ ...request, events: [event] });
   return takeOne(events);
 };
@@ -299,8 +328,8 @@ interface ChangedEvent extends UpdateEvent {
   quotes?: Quotes;
 }
 
-/** Call `trackEvents` before this */
-const changeEvent = async (
+/** Track the event before this */
+export const changeEvent = async (
   scope: ChangeScope,
   actor: Actor,
   event: ChangedEvent
@@ -382,6 +411,15 @@ const changeEvent = async (
   return translatePrismaToTimelineItem(item, true);
 };
 
+/** Track the event before this */
+export const removeEvent = async ({ tx }: ChangeScope, id: number) => {
+  const { count } = await tx.timelineItem.updateMany({
+    where: { id, isDeleted: false },
+    data: { isDeleted: true, version: { increment: 1 } },
+  });
+  if (!count) throw createNotFound();
+};
+
 /** Refuses the same event twice, and locks them all in the same order */
 const trackEvents = async (scope: ChangeScope, name: string, ids: number[]) => {
   await forEachItem(name, ids, (id, i) => {
@@ -403,12 +441,13 @@ export const updateEvents = async ({
   db,
   actor,
   events,
+  isSuggestion: isAsked,
   ...options
 }: BatchRequest & { events: ChangedEvent[] }) => {
-  requireEditor(actor);
+  const isSuggestion = isAsked || mustSuggest(actor);
   const { result, changeId } = await recordChange(
     actor,
-    { db, action: 'event.update', ...options },
+    { db, action: 'event.update', isSuggestion, ...options },
     async (scope) => {
       const ids = events.map(({ id }) => id);
       await trackEvents(scope, 'events', ids);
@@ -417,41 +456,41 @@ export const updateEvents = async ({
       );
     }
   );
-  return { events: result, changeId };
+  return { events: result, changeId, isSuggestion };
 };
 
 export const updateEvent = async ({
   event,
   ...request
-}: EventRequest & { event: UpdateEvent }) =>
-  takeOne((await updateEvents({ ...request, events: [event] })).events);
+}: EventRequest & { event: UpdateEvent }) => {
+  requireEditor(request.actor);
+  return takeOne((await updateEvents({ ...request, events: [event] })).events);
+};
 
 /** Deletes all of the events as one change, or none of them */
 export const deleteEvents = async ({
   db,
   actor,
   ids,
+  isSuggestion: isAsked,
   ...options
 }: BatchRequest & { ids: number[] }) => {
-  requireEditor(actor);
+  const isSuggestion = isAsked || mustSuggest(actor);
   const { changeId } = await recordChange(
     actor,
-    { db, action: 'event.delete', ...options },
+    { db, action: 'event.delete', isSuggestion, ...options },
     async (scope) => {
       await trackEvents(scope, 'ids', ids);
-      await forEachItem('ids', ids, async (id) => {
-        const { count } = await scope.tx.timelineItem.updateMany({
-          where: { id, isDeleted: false },
-          data: { isDeleted: true, version: { increment: 1 } },
-        });
-        if (!count) throw createNotFound();
-      });
+      await forEachItem('ids', ids, (id) => removeEvent(scope, id));
     }
   );
-  return { changeId };
+  return { changeId, isSuggestion };
 };
 
-export const deleteEvent = ({
+export const deleteEvent = async ({
   id,
   ...request
-}: EventRequest & { id: number }) => deleteEvents({ ...request, ids: [id] });
+}: EventRequest & { id: number }) => {
+  requireEditor(request.actor);
+  await deleteEvents({ ...request, ids: [id] });
+};

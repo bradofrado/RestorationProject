@@ -57,6 +57,7 @@ class FakeClerk {
       id: id ?? `clerk-new-${this.users.length + 1}`,
       externalId: externalId ?? null,
       fullName: fullName ?? null,
+      banned: false,
       primaryEmailAddressId: emails.length ? 'email-0' : null,
       emailAddresses: emails.map(({ isVerified }, i) => ({
         id: `email-${i}`,
@@ -66,6 +67,13 @@ class FakeClerk {
     };
     this.users.push(user);
     return user;
+  }
+
+  /** Tokens that were given before stay valid, as they do with Clerk */
+  ban(id: string) {
+    this.users = this.users.map((user) =>
+      user.id === id ? { ...user, banned: true } : user
+    );
   }
 
   auth = () => Promise.resolve({ userId: requestClerkId.getStore() ?? null });

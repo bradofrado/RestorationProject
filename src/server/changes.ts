@@ -1,5 +1,12 @@
 import { Prisma } from '@prisma/client';
-import { type EntityType, getChangedFields, loadCopy } from './change-copies';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  type Entity,
+  type EntityType,
+  getChangedFields,
+  loadCopy,
+  parseEntity,
+} from './change-copies';
 import {
   type EntityWithId,
   getOperation,
@@ -7,6 +14,8 @@ import {
 } from './change-summary';
 import { type Db, inTransaction, TRANSACTION_OPTIONS } from './db';
 import { type Actor } from './services/actor';
+import { ServiceError } from './services/error';
+import { MAX_OPEN_SUGGESTIONS } from '~/utils/types/suggestions';
 
 /** Why a change is right. Reviewers see it, and readers do not. */
 export interface Evidence {
@@ -156,6 +165,23 @@ const tryChanges = async <T>(db: Db, run: Run<T>) => {
   return tried;
 };
 
+/** Limits spam. Waits for the person's other requests, so that all of them count. */
+const checkOpenSuggestions = async (
+  tx: Prisma.TransactionClient,
+  { userId }: Actor
+) => {
+  await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+  const count = await tx.change.count({
+    where: { authorId: userId, status: 'PENDING' },
+  });
+  if (count >= MAX_OPEN_SUGGESTIONS) {
+    throw new ServiceError(
+      'CONFLICT',
+      `Only ${MAX_OPEN_SUGGESTIONS} suggestions of one person can wait for review. Withdraw one, or wait until an admin has reviewed some`
+    );
+  }
+};
+
 /**
  * Runs `run` and records what it changed as one change, in one transaction, so
  * that neither is saved without the other. Joins the transaction that `db` may
@@ -169,10 +195,94 @@ export const recordChange = async <T>(
   const { db, isSuggestion } = options;
   if (isSuggestion) {
     const { result, ...changes } = await tryChanges(db, run);
-    return { result, changeId: await saveChange(db, actor, options, changes) };
+    if (!changes.entities.length) return { result, changeId: null };
+    return await inTransaction(db, async (tx) => {
+      await checkOpenSuggestions(tx, actor);
+      return {
+        result,
+        changeId: await saveChange(tx, actor, options, changes),
+      };
+    });
   }
   return await inTransaction(db, async (tx) => {
     const { result, ...changes } = await trackChanges(tx, run);
     return { result, changeId: await saveChange(tx, actor, options, changes) };
+  });
+};
+
+interface SuggestedEntry {
+  id: string;
+  entityType: string;
+  before: unknown;
+  after: unknown;
+}
+
+/** Whether what was stored differs from what the contributor sent */
+const wasEdited = (suggested: Entity, stored: Entity) =>
+  [suggested, stored]
+    .flatMap(({ before, after }) => getChangedFields(before, after))
+    .some(
+      (field) =>
+        !isDeepStrictEqual(
+          suggested.after[field as keyof Entity['after']],
+          stored.after[field as keyof Entity['after']]
+        )
+    );
+
+/**
+ * Runs `apply` for each entry of a suggestion, and turns the suggestion into
+ * the change that it made. `apply` returns the id of what it changed. The copies
+ * are made again, so that an undo puts back what was there at the approval.
+ */
+export const recordApproval = async <T extends SuggestedEntry>(
+  tx: Prisma.TransactionClient,
+  reviewer: Actor,
+  {
+    changeId,
+    entries,
+    reviewNote,
+  }: { changeId: string; entries: T[]; reviewNote?: string },
+  apply: (scope: ChangeScope, entry: T) => Promise<number>
+) => {
+  const { entities, summary, result } = await trackChanges(
+    tx,
+    async (scope) => {
+      const ids: string[] = [];
+      for (const entry of entries) ids.push(String(await apply(scope, entry)));
+      return ids;
+    }
+  );
+  for (const [i, entry] of entries.entries()) {
+    const stored = entities.find(({ id }) => id === result[i]);
+    if (!stored) {
+      throw new ServiceError(
+        'CONFLICT',
+        'Approving this would change nothing, because the site is already like this. Reject it instead'
+      );
+    }
+    await tx.changeEntry.update({
+      where: { id: entry.id },
+      data: {
+        entityId: stored.id,
+        op: getOperation(stored),
+        before: (stored.before ?? Prisma.DbNull) as Prisma.InputJsonValue,
+        after: stored.after as Prisma.InputJsonValue,
+        ...(wasEdited(parseEntity(entry), stored) && {
+          submitted: entry.after as Prisma.InputJsonValue,
+        }),
+      },
+    });
+  }
+  const now = new Date();
+  await tx.change.update({
+    where: { id: changeId },
+    data: {
+      status: 'APPLIED',
+      summary,
+      reviewerId: reviewer.userId,
+      reviewNote,
+      appliedAt: now,
+      closedAt: now,
+    },
   });
 };

@@ -1,3 +1,4 @@
+import { canEdit } from '~/utils/can-edit';
 import { type User, type UserRole } from '~/utils/types/auth';
 import { ServiceError } from './error';
 
@@ -18,9 +19,15 @@ export const websiteActor = ({ id, name, role }: User): Actor => ({
   via: 'WEBSITE',
 });
 
-/** Every service that writes to events, topics or essays calls this first */
+/** Whether what this person sends to an event has to be approved first */
+export const mustSuggest = ({ role }: Actor) => !canEdit({ role });
+
+/**
+ * Every service that writes to events, topics or essays calls this first,
+ * unless it saves a suggestion instead
+ */
 export const requireEditor = ({ role }: Actor) => {
-  if (role !== 'edit' && role !== 'admin') {
+  if (!canEdit({ role })) {
     throw new ServiceError(
       'UNAUTHORIZED',
       'Only editors and admins can do this'
