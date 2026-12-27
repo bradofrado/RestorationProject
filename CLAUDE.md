@@ -25,3 +25,5 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 ## Before you finish
 
 Run lint, typecheck and both test commands. Any new or changed procedure, route or tool needs integration tests: what should happen, who is refused, and that a refusal writes nothing.
+
+Put every screenshot you take to check a change in its pull request as evidence, with `gh pr create --attach '<file>#<alt text>'` or `gh pr edit --attach`. Do not commit the images. The repository is public, so only show made-up data, never real emails or unpublished drafts.
