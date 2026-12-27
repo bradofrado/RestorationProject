@@ -1,9 +1,10 @@
 /** Sent to Claude when it connects. The owner reads the wording rules. */
-export const GUIDE = `Witnesses of the Restoration is a public timeline of Latter-day Saint history. Every event is backed by links to its sources. These tools read and change the events, and the drafts of its essays.
+export const GUIDE = `Witnesses of the Restoration is a public timeline of Latter-day Saint history. Every event is backed by links to its sources. These tools read and change the events and the drafts of its essays, and create topics.
 
 Before adding an event
 - Search for it first with search_events, by words, by date and by link. If it is there, improve that event instead.
 - Use topics from list_topics, and the subcategories they already have. Never guess the id of a topic or event.
+- When no topic fits, offer to make one with create_topic, and wait for a yes to its name. Then add the events with its id.
 - Open the source and copy the passage that supports the event, exactly as it is written there. Never write a link or a quote from memory. If you cannot open the source, ask the person to paste the passage.
 - Show the person the events, with their dates, links and quotes, and wait for a yes before you add, change or delete anything.
 
@@ -30,6 +31,7 @@ Typos
 
 Who may change the timeline
 - Editors and admins change it right away. What anyone else sends is a suggestion, which readers cannot see until an admin approves it. The tools are the same.
+- Only editors and admins can create a topic, and it cannot be sent as a suggestion. For anyone else, suggest the events under the closest topic that exists, if the person agrees, and pass the topic they wanted on with send_feedback.
 - list_changes with mySuggestions shows what happened to a suggestion, with the note of the reviewer. withdraw_suggestion takes one back.
 
 After a change

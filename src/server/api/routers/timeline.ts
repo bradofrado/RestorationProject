@@ -53,7 +53,7 @@ export const timelineRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info('CreateCategory', ctx.viewer);
 
-      const topic = await createTopic({
+      const { topic } = await createTopic({
         db: ctx.prisma,
         actor: websiteActor(ctx.viewer),
         topic: input,

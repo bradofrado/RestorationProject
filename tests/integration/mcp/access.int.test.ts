@@ -22,6 +22,7 @@ const TOOLS = [
   'search_events',
   'get_events',
   'list_topics',
+  'create_topic',
   'add_events',
   'update_events',
   'delete_events',
@@ -64,6 +65,7 @@ const createInputs = async (
     search_events: {},
     get_events: { ids: [event.id] },
     list_topics: {},
+    create_topic: { name: 'Witnesses', reason: 'No topic fits' },
     add_events: {
       events: [
         {
@@ -209,11 +211,11 @@ describe('each role', () => {
     }
   );
 
-  test('a user can use every tool for events but undo, and changes no event', async () => {
+  test('a user can use every tool for events but undo and create_topic, and changes no event', async () => {
     const inputs = await createInputs('user');
     const before = await readStoredValues();
     revalidated.clear();
-    const { undo_change: undo, ...others } = inputs;
+    const { undo_change: undo, create_topic: topic, ...others } = inputs;
     // These depend on the essay, and are tested in essays.int.test.ts
     for (const name of ['get_essay', 'create_essay', 'edit_essay']) {
       delete others[name];
@@ -228,6 +230,9 @@ describe('each role', () => {
         'Only editors and admins can do this'
       );
     }
+    expect(await refusal('create_topic', topic)).toBe(
+      'Only editors and admins can do this'
+    );
     expect(await readChanges()).toEqual(changes);
     expect(await readStoredValues()).toEqual(before);
     expect(revalidated.size).toBe(0);

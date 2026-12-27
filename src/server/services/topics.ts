@@ -39,19 +39,24 @@ export const createTopic = async ({
   db,
   actor,
   topic,
-}: TopicRequest & { topic: TopicFields }) => {
+  reason,
+}: TopicRequest & { topic: TopicFields; reason?: string }) => {
   requireEditor(actor);
-  const options = { db, action: 'topic.create' };
-  const { result } = await recordChange(actor, options, async (scope) => {
-    const { tx } = scope;
-    await checkPage(tx, topic.pageId);
-    const category = await tx.timelineCategory
-      .create({ data: topic, ...TimelineCategoryArgs })
-      .catch(rejectUsedName);
-    scope.trackNew('topic', category.id);
-    return translatePrismaToTimelineCategory(category, true);
-  });
-  return result;
+  const options = { db, action: 'topic.create', reason };
+  const { result, changeId } = await recordChange(
+    actor,
+    options,
+    async (scope) => {
+      const { tx } = scope;
+      await checkPage(tx, topic.pageId);
+      const category = await tx.timelineCategory
+        .create({ data: topic, ...TimelineCategoryArgs })
+        .catch(rejectUsedName);
+      scope.trackNew('topic', category.id);
+      return translatePrismaToTimelineCategory(category, true);
+    }
+  );
+  return { topic: result, changeId };
 };
 
 /** Changes only the given fields, unless someone changed the topic since */
