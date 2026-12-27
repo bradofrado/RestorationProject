@@ -31,7 +31,14 @@ import {
   QuoteIcon,
   SuperscriptIcon,
 } from 'lucide-react';
-import { useCallback, useContext, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { getDocumentCitations } from '~/utils/essay-document/citations';
 import {
   extractFootnotes,
@@ -60,7 +67,32 @@ interface EssayEditorProps {
   categories: TimelineCategory[];
   /** Call `getDocument` for the document, which throws if it is not valid */
   onChange: (getDocument: () => EssayDocumentBlock[]) => void;
+  /** Gives a function that shows a newer draft, without calling `onChange` */
+  onReady?: (replaceDocument: ReplaceDocument) => void;
 }
+
+export type ReplaceDocument = (document: EssayDocumentBlock[]) => void;
+
+/** Keeps the cursor in the same block, and the change out of the undo history */
+const replaceDocument = (
+  editor: EssayEditorInstance,
+  document: EssayDocumentBlock[]
+) => {
+  const cursorId = editor.isFocused()
+    ? editor.getTextCursorPosition().block.id
+    : undefined;
+  editor.transact((tr) => {
+    tr.setMeta('addToHistory', false);
+    editor.replaceBlocks(
+      editor.document,
+      // BlockNote needs at least one block
+      document.length ? document : [{ type: 'paragraph' }]
+    );
+  });
+  if (cursorId && editor.getBlock(cursorId)) {
+    editor.setTextCursorPosition(cursorId, 'end');
+  }
+};
 
 /** Text looks the same as in a published essay */
 const editorClass = [
@@ -251,6 +283,7 @@ const EssayEditor = ({
   initialDocument,
   categories,
   onChange,
+  onReady,
 }: EssayEditorProps) => {
   const [footnotes, updateFootnotes] = useFootnotes(
     initialDocument,
@@ -266,6 +299,20 @@ const EssayEditor = ({
       pasteFootnotes(event, editor as EssayEditorInstance) ||
       defaultPasteHandler(),
   });
+
+  const isReplacing = useRef(false);
+  useEffect(() => {
+    onReady?.((document) => {
+      isReplacing.current = true;
+      try {
+        replaceDocument(editor, document);
+      } finally {
+        isReplacing.current = false;
+      }
+    });
+    // Only once for each editor
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
 
   const footnoteContext = useMemo(
     () => ({ getNumber: createGetNumber(footnotes), openForm: setForm }),
@@ -305,7 +352,7 @@ const EssayEditor = ({
             theme="light"
             onChange={() => {
               updateFootnotes(readDocument(editor));
-              onChange(() => readDocument(editor));
+              if (!isReplacing.current) onChange(() => readDocument(editor));
             }}
             formattingToolbar={false}
             slashMenu={false}

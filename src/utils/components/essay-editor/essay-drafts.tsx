@@ -19,7 +19,10 @@ import { useGetCategories } from '~/utils/services/TimelineService';
 import Button from '../base/buttons/button';
 import { describeError, getErrorCode } from './describe-error';
 import { DetailsForm } from './details-form';
+import { type ReplaceDocument } from './essay-editor';
+import { EssayPeople } from './essay-people';
 import { useAutosave } from './use-autosave';
+import { isFillingIn, useNewerDrafts } from './use-newer-drafts';
 
 const EssayEditor = dynamic(() => import('./essay-editor'), {
   ssr: false,
@@ -51,6 +54,9 @@ const EssayDraft = ({ pageId }: { pageId: string }) => {
   const { data: categories, error } = useGetCategories();
   const [reloads, setReloads] = useState(0);
 
+  if (getErrorCode(query.error) === 'FORBIDDEN') {
+    return <p role="alert">{query.error?.message}.</p>;
+  }
   if (query.error || error) {
     return <p role="alert">Could not load this essay. Reload to try again.</p>;
   }
@@ -58,6 +64,7 @@ const EssayDraft = ({ pageId }: { pageId: string }) => {
     return <p>This essay has not been copied to the new editor yet.</p>;
   }
   if (!query.data || !categories) return <p>Loading…</p>;
+  if (!query.data.access.canEdit) return <DraftViewer draft={query.data} />;
 
   return (
     <DraftEditor
@@ -72,6 +79,25 @@ const EssayDraft = ({ pageId }: { pageId: string }) => {
   );
 };
 
+/** For people who can read the draft, but not change it */
+const DraftViewer = ({ draft: { page } }: { draft: LoadedDraft }) => (
+  <>
+    <h1 className="font-serif text-3xl">{page.title}</h1>
+    <p className="my-3">
+      You can read this draft, but not change it. An owner of the essay can make
+      you an editor.
+    </p>
+    <div className="flex gap-2">
+      <Button as="a" href={`${getPageUrl(page.url)}?preview`}>
+        Read the draft
+      </Button>
+      <Button as="a" mode="secondary" href={getHistoryUrl('essay', page.id)}>
+        History
+      </Button>
+    </div>
+  </>
+);
+
 interface DraftEditorProps {
   draft: LoadedDraft;
   categories: RouterOutputs['timeline']['getCategories'];
@@ -84,11 +110,14 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
   const utils = api.useUtils();
   const { client } = utils;
   const pageId = draft.page.id;
+  const { canManage } = draft.access;
   const [page, setPage] = useState(draft.page);
   const [isChanged, setIsChanged] = useState(draft.isChanged);
   const latestRevision = useRef(draft.revision);
   const [error, setError] = useState<string>();
   const [isBusy, setIsBusy] = useState(false);
+  const [updatedBy, setUpdatedBy] = useState<string>();
+  const replaceDocument = useRef<ReplaceDocument>();
 
   const { autosave, status } = useAutosave<EssayDocumentBlock[]>({
     revision: draft.revision,
@@ -115,6 +144,25 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
     },
   });
 
+  useNewerDrafts(async () => {
+    const revision = latestRevision.current;
+    // With something unsaved, saving finds out and says so
+    if (status.type !== 'saved' || isFillingIn()) return;
+    const { isNewer, updatedBy = 'someone else' } =
+      await client.page.checkEssayRevision.query({ pageId, revision });
+    if (!isNewer) return;
+    const newer = await client.page.getEssayDraft.query(pageId);
+
+    // Typing can have started since, so check again right before replacing
+    if (!newer || !replaceDocument.current || isFillingIn()) return;
+    if (!autosave.rebase(revision, newer.revision)) return;
+    replaceDocument.current(newer.draft);
+    latestRevision.current = newer.revision;
+    setIsChanged(newer.isChanged);
+    setPage(newer.page);
+    setUpdatedBy(updatedBy);
+  });
+
   /** For the buttons, so that only one of them works at a time */
   const run = async (action: () => Promise<void>) => {
     setIsBusy(true);
@@ -122,7 +170,7 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
     try {
       await action();
       // The list of essays shows titles and what is published
-      void utils.page.getPages.invalidate();
+      void utils.page.getEssays.invalidate();
     } catch (error) {
       setError(`That did not work. ${describeError(error)}.`);
     }
@@ -167,34 +215,49 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
   return (
     <>
       <h1 className="font-serif text-3xl">{page.title}</h1>
-      <details className="my-3 rounded-md border border-rule p-3">
-        <summary className="cursor-pointer text-sm font-medium">
-          Title, description and address
-        </summary>
-        <div className="mt-3">
-          <DetailsForm
-            initial={page}
-            label="Save details"
-            note={
-              page.isPublished &&
-              'Readers see changes to these right away, without publishing.'
-            }
-            onSubmit={async (details) => {
-              await client.page.updateEssayDetails.mutate({ pageId, details });
-              setPage((page) => ({ ...page, ...details }));
-              void utils.page.getPages.invalidate();
-            }}
-          />
-          <Button
-            mode="secondary"
-            className="mt-4"
-            disabled={isBusy}
-            onClick={() => void onDelete()}
-          >
-            Delete essay
-          </Button>
-        </div>
-      </details>
+      {canManage && (
+        <details className="mt-3 rounded-md border border-rule p-3">
+          <summary className="cursor-pointer text-sm font-medium">
+            People who can open this essay
+          </summary>
+          <div className="mt-3">
+            <EssayPeople pageId={pageId} />
+          </div>
+        </details>
+      )}
+      {canManage && (
+        <details className="my-3 rounded-md border border-rule p-3">
+          <summary className="cursor-pointer text-sm font-medium">
+            Title, description and address
+          </summary>
+          <div className="mt-3">
+            <DetailsForm
+              initial={page}
+              label="Save details"
+              note={
+                page.isPublished &&
+                'Readers see changes to these right away, without publishing.'
+              }
+              onSubmit={async (details) => {
+                await client.page.updateEssayDetails.mutate({
+                  pageId,
+                  details,
+                });
+                setPage((page) => ({ ...page, ...details }));
+                void utils.page.getEssays.invalidate();
+              }}
+            />
+            <Button
+              mode="secondary"
+              className="mt-4"
+              disabled={isBusy}
+              onClick={() => void onDelete()}
+            >
+              Delete essay
+            </Button>
+          </div>
+        </details>
+      )}
       <div
         data-essay-bar
         className="sticky top-0 z-[5] my-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule bg-white py-2 text-sm"
@@ -212,6 +275,9 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
               ? 'Readers see this version.'
               : 'Readers do not see your latest changes yet.'}
           </p>
+          {updatedBy && status.type === 'saved' && (
+            <p role="status">Updated by {updatedBy}.</p>
+          )}
           {error && (
             <p role="alert" className="text-red">
               {error}
@@ -240,28 +306,36 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
               <Button as="a" mode="secondary" href={url} target="_blank">
                 View
               </Button>
-              <Button
-                mode="secondary"
-                disabled={isBusy}
-                onClick={() => void onUnpublish()}
-              >
-                Unpublish
-              </Button>
+              {canManage && (
+                <Button
+                  mode="secondary"
+                  disabled={isBusy}
+                  onClick={() => void onUnpublish()}
+                >
+                  Unpublish
+                </Button>
+              )}
             </>
           )}
-          <Button
-            className="disabled:opacity-50"
-            disabled={isBusy || isUpToDate || status.type === 'conflict'}
-            onClick={() => void onPublish()}
-          >
-            {page.isPublished ? 'Publish changes' : 'Publish'}
-          </Button>
+          {canManage && (
+            <Button
+              className="disabled:opacity-50"
+              disabled={isBusy || isUpToDate || status.type === 'conflict'}
+              onClick={() => void onPublish()}
+            >
+              {page.isPublished ? 'Publish changes' : 'Publish'}
+            </Button>
+          )}
         </div>
       </div>
       <EssayEditor
         initialDocument={draft.draft}
         categories={categories}
-        onChange={autosave.change}
+        onChange={(getDocument) => {
+          setUpdatedBy(undefined);
+          autosave.change(getDocument);
+        }}
+        onReady={(replace) => (replaceDocument.current = replace)}
       />
     </>
   );
@@ -292,7 +366,7 @@ const Status = ({ status, onRetry, onReload }: StatusProps) => {
     case 'conflict':
       return (
         <p role="alert" className="flex flex-wrap items-center gap-3">
-          This essay was changed in another tab, so your last changes here are
+          This essay was changed somewhere else, so your last changes here are
           not saved. Copy anything you need, then reload.
           <Button mode="secondary" onClick={onReload}>
             Reload

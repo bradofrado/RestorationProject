@@ -1,6 +1,8 @@
 import { act, configure, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import EssayEditor from '~/utils/components/essay-editor/essay-editor';
+import EssayEditor, {
+  type ReplaceDocument,
+} from '~/utils/components/essay-editor/essay-editor';
 import { type EssayDocumentBlock } from '~/utils/essay-document/schema';
 import { categories } from './util';
 
@@ -44,15 +46,24 @@ afterAll(() => jest.restoreAllMocks());
 
 const renderEditor = (initialDocument: EssayDocumentBlock[] = []) => {
   let read = () => initialDocument;
+  let replace: ReplaceDocument | undefined;
+  const onChange = jest.fn();
   render(
     <EssayEditor
       initialDocument={initialDocument}
       categories={categories}
-      onChange={(getDocument) => (read = getDocument)}
+      onChange={(getDocument) => {
+        read = getDocument;
+        onChange();
+      }}
+      onReady={(replaceDocument) => (replace = replaceDocument)}
     />
   );
   return {
     user: userEvent.setup(),
+    onChange,
+    replaceDocument: (document: EssayDocumentBlock[]) =>
+      act(() => replace?.(document)),
     editor: screen.getByRole('textbox'),
     /** What would be saved */
     getBlocks: () => read(),
@@ -99,6 +110,27 @@ const paragraph = (text: string): EssayDocumentBlock => ({
 });
 
 describe('essay editor', () => {
+  it('shows a newer draft without saving it, and then saves what is typed', async () => {
+    const { editor, getBlocks, onChange, replaceDocument } = renderEditor([
+      paragraph('Old'),
+    ]);
+    replaceDocument([
+      paragraph('By Claude'),
+      { ...paragraph('Added'), id: 'b' },
+    ]);
+    expect(editor).toHaveTextContent('By Claude');
+    expect(editor).toHaveTextContent('Added');
+    expect(editor).not.toHaveTextContent('Old');
+    expect(onChange).not.toHaveBeenCalled();
+
+    await type(editor, 'Typed after');
+    expect(onChange).toHaveBeenCalled();
+    expect(getBlocks().slice(0, 2)).toEqual([
+      paragraph('Typed after'),
+      { ...paragraph('Added'), id: 'b' },
+    ]);
+  });
+
   it('saves what is typed', async () => {
     const { editor, getBlocks } = renderEditor([paragraph('Old')]);
     await type(editor, 'New words');
