@@ -74,10 +74,6 @@ const ContributePage: NextPage = () => (
           Each person can have {MAX_OPEN_SUGGESTIONS} suggestions waiting at a
           time. Essays are by invitation.
         </p>
-        <p className="mt-3 leading-[1.6]">
-          When something does not work, Claude or ChatGPT may send a note about
-          it to the site&apos;s team, and you can ask it not to.
-        </p>
       </div>
     </Band>
   </>
