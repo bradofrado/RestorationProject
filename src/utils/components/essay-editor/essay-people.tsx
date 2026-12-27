@@ -9,6 +9,7 @@ import {
   INVITE_ROLES,
 } from '~/utils/essay-access';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { SelectDropdown } from '../base/select-dropdown';
 import { describeError } from './describe-error';
 
@@ -38,7 +39,7 @@ export const EssayPeople = ({ pageId }: { pageId: string }) => {
   };
 
   if (query.error) return <p role="alert">Could not load the people.</p>;
-  if (!query.data) return <p>Loading…</p>;
+  if (!query.data) return <ListSkeleton rows={2} lines={1} />;
   const { members, invites } = query.data;
 
   return (

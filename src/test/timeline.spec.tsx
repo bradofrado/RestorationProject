@@ -1,6 +1,8 @@
 import userEvent from '@testing-library/user-event';
 import { QueryStateProvider } from '~/utils/components/hooks/query-state';
+import { TimelineEvents } from '~/utils/components/Timeline/timeline-events';
 import { TimelineView } from '~/utils/components/Timeline/timeline-view';
+import { type PublicEvent } from '~/utils/events';
 import { getEvents, getTopics } from '~/utils/get-events';
 import { createCategory, createItem } from './fixtures';
 import { setUrl } from './navigation-mock';
@@ -42,19 +44,32 @@ const categories = [
   }),
 ];
 
-const renderTimeline = (url = '/timeline') => {
+const allEvents = getEvents(categories);
+/** With only some of the events, until the function it returns is called */
+const renderTimeline = (url = '/timeline', first?: PublicEvent[]) => {
   setUrl(url);
-  const events = getEvents(categories);
-  render(
+  const view = (list: React.ReactNode) => (
     <QueryStateProvider>
       <TimelineView
-        events={events}
-        topics={getTopics(categories, events)}
+        entries={allEvents.map(({ id, year, topics }) => ({
+          id,
+          year,
+          topicIds: topics.map((topic) => topic.id),
+        }))}
+        topics={getTopics(categories, allEvents)}
         essays={[{ id: 'essay', title: 'The plates', url: 'plates' }]}
-      />
+      >
+        {list}
+      </TimelineView>
     </QueryStateProvider>
   );
-  return userEvent.setup();
+  const all = <TimelineEvents key="all" events={allEvents} />;
+  const { rerender } = render(
+    view(first ? <TimelineEvents key="first" events={first} isPartial /> : all)
+  );
+  return Object.assign(userEvent.setup(), {
+    loadAll: () => rerender(view(all)),
+  });
 };
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -100,10 +115,15 @@ beforeEach(() => {
     .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
     .mockImplementation(function (this: HTMLElement) {
       const parent = this.parentElement;
+      const getIndex = () =>
+        Array.from(parent?.children ?? [])
+          .filter((x) => !(x as HTMLElement).hidden && !x.matches('.hidden'))
+          .indexOf(this);
       const top =
         this.dataset.year && parent
-          ? Array.from(parent.children).indexOf(this) * YEAR_HEIGHT -
-            parent.scrollTop
+          ? getIndex() * YEAR_HEIGHT - parent.scrollTop
+          : this.dataset.event && parent
+          ? parent.getBoundingClientRect().top + getIndex() * 100
           : 0;
       return { top } as DOMRect;
     });
@@ -209,7 +229,103 @@ describe('<TimelineView/>', () => {
     ).toHaveAttribute('href', '/essays/plates');
   });
 
+  describe('while only the first events are there', () => {
+    const [, translation, missouri, kirtland] = allEvents;
+    const first = [translation, missouri].flatMap((x) => x ?? []);
+
+    it('already has every topic and year', () => {
+      renderTimeline('/timeline?year=1829', first);
+      expect(getTexts()).toEqual(['Translation', 'Missouri']);
+      expect(button(/All topics/)).toHaveTextContent('6');
+      expect(button('1836, 1 event')).toBeEnabled();
+      expect(highlighted()).toEqual(['1829, 1 event']);
+    });
+
+    it('keeps the reader in the same place when the others arrive', () => {
+      const { loadAll } = renderTimeline('/timeline?year=1829', first);
+      scrollTo(300);
+      loadAll();
+      expect(getTexts()).toEqual(allTexts);
+      expect(events().scrollTop).toBe(YEAR_HEIGHT + 300);
+      expect(highlighted()).toEqual(['1829, 1 event']);
+    });
+
+    it('goes to a year that was picked before it was there', async () => {
+      const user = renderTimeline('/timeline?year=1829', first);
+      await user.click(button('1836, 1 event'));
+      expect(highlighted()).toEqual(['1836, 1 event']);
+      user.loadAll();
+      expect(events().scrollTop).toBe(3 * YEAR_HEIGHT);
+      expect(highlighted()).toEqual(['1836, 1 event']);
+    });
+
+    it('stays at the event that a link opened', () => {
+      const { loadAll } = renderTimeline(
+        `/timeline?event=${kirtland?.id ?? ''}`,
+        kirtland && [kirtland]
+      );
+      loadAll();
+      expect(getTexts()).toEqual(allTexts);
+      expect(highlighted()).toEqual(['1836, 1 event']);
+    });
+  });
+
+  describe('a link to an event', () => {
+    const [, , , , announcement, interview] = allEvents;
+    const linked = () =>
+      screen
+        .getAllByTestId('timeline-event')
+        .filter((event) => event.getAttribute('aria-current') === 'true')
+        .map((event) => event.querySelector('.font-serif')?.textContent);
+
+    it('opens the timeline at the event, and highlights it', () => {
+      renderTimeline(`/timeline?event=${interview?.id ?? ''}`);
+      expect(linked()).toEqual(['Interview']);
+      expect(highlighted()).toEqual(['1852 to 1883, 2 events']);
+      expect(events().scrollTop).toBeGreaterThan(3 * YEAR_HEIGHT);
+    });
+
+    it('shows the event when the topic in the URL does not have it', () => {
+      renderTimeline(`/timeline?topic=1&event=${announcement?.id ?? ''}`);
+      expect(getTexts()).toEqual(allTexts);
+      expect(linked()).toEqual(['Announcement']);
+    });
+
+    it('is left behind by picking a year or a topic', async () => {
+      const user = renderTimeline(`/timeline?event=${plates.id}`);
+      await user.click(button('1836, 1 event'));
+      expect(window.location.search).toBe('?year=1836');
+      expect(linked()).toEqual([]);
+      expect(events().scrollTop).toBe(3 * YEAR_HEIGHT);
+
+      await goBack();
+      expect(linked()).toEqual(['Joseph obtains the plates']);
+      await user.click(button(/Zion/));
+      expect(window.location.search).toBe('?year=1827&topic=2');
+      expect(linked()).toEqual([]);
+    });
+
+    it('is left behind by scrolling, which does not move the reader', async () => {
+      renderTimeline(`/timeline?event=${plates.id}`);
+      scrollTo(2 * YEAR_HEIGHT + 30);
+      await waitFor(() => expect(window.location.search).toBe('?year=1831'));
+      expect(events().scrollTop).toBe(2 * YEAR_HEIGHT + 30);
+    });
+
+    it('can be copied', async () => {
+      const user = renderTimeline();
+      await user.click(button('Copy link to the event of September 22, 1827'));
+      expect(await navigator.clipboard.readText()).toBe(
+        `http://localhost/timeline?event=${plates.id}`
+      );
+      expect(
+        button('Copied to the event of September 22, 1827')
+      ).toBeInTheDocument();
+    });
+  });
+
   it.each([
+    '?event=999999',
     '?condensed=true&filteredCategories=[1,2]&selectedIndex=4',
     '?year=1700&topic=99',
     '?year=nonsense',

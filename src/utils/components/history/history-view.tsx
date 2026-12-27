@@ -12,6 +12,7 @@ import {
   type HistoryFilter,
 } from '~/utils/types/history';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { SelectDropdown } from '../base/select-dropdown';
 import { ChangeDetails } from './change-details';
 
@@ -47,7 +48,7 @@ export const HistoryView = ({ filter = {} }: { filter?: HistoryFilter }) => {
       {query.error ? (
         <p role="alert">Could not load the history. Reload to try again.</p>
       ) : !query.data ? (
-        <p>Loading…</p>
+        <ListSkeleton className="mt-6" />
       ) : days.length === 0 ? (
         <p>No changes to show.</p>
       ) : (

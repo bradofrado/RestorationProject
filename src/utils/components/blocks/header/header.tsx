@@ -12,19 +12,23 @@ export const HeaderSettingsSchema = SettingsComponentSettingsSchema.extend({
   level: HeaderLevelsSchema,
 });
 
+const getSize = (level: number) => {
+  if (level <= 1) return 'text-[clamp(36px,4vw,42px)]';
+  if (level === 2) return 'text-[28px]';
+  return level === 3 ? 'text-[22px]' : 'text-xl';
+};
+
 /** A header of a published essay */
 export const PublishedHeader = ({
   level: savedLevel,
   ...rest
 }: { level: number } & ComponentProps<'h2'>) => {
-  // The title of the page is the only level 1 header
+  // The title of the page is the only h1, so a level 1 header only looks larger
   const level = Math.max(savedLevel, 2);
   const Component = `h${level}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   return (
     <Component
-      className={`text-balance font-serif leading-tight ${
-        level === 2 ? 'text-[32px]' : level === 3 ? 'text-2xl' : 'text-xl'
-      }`}
+      className={`text-balance font-serif leading-tight ${getSize(savedLevel)}`}
       {...rest}
     />
   );

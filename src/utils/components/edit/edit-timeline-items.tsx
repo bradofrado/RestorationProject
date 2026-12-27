@@ -33,6 +33,7 @@ import { DirtyComponent, defaultDirtyProps } from './dirty-component';
 import { getChanges, toEventFields, toTopicFields } from './timeline-changes';
 import Modal from '../base/modal';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { type HexColor } from '~/utils/types/colors';
 import { MapSelector } from '../base/map-selector';
 import { type MapImage, maps } from '~/utils/types/maps';
@@ -89,14 +90,8 @@ export const EditTimelineItems = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryQuery.data]);
 
-  if (
-    pageQuery.isLoading ||
-    pageQuery.isError ||
-    categoryQuery.isLoading ||
-    categoryQuery.isError
-  ) {
-    return <></>;
-  }
+  if (pageQuery.isError || categoryQuery.isError) return <></>;
+  if (pageQuery.isLoading || categoryQuery.isLoading) return <ListSkeleton />;
   const pages = pageQuery.data;
   const categories = categoryQuery.data;
   const categoriesGroup = groupByDistinct(categories, 'id');

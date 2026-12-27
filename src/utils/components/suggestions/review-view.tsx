@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api, type RouterOutputs } from '~/utils/api';
 import { getAuthorName } from '~/utils/change-author';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { describeEditError } from '../edit/describe-edit-error';
 import { getChanges } from '../edit/timeline-changes';
 import { describeSuggestion } from './describe-suggestion';
@@ -64,7 +65,7 @@ export const ReviewView = () => {
       {query.error ? (
         <p role="alert">Could not load the suggestions. Reload to try again.</p>
       ) : !query.data ? (
-        <p>Loading…</p>
+        <ListSkeleton className="mt-4" lines={3} />
       ) : suggestions.length === 0 ? (
         <p className="mt-4">Nothing is waiting for review.</p>
       ) : (

@@ -5,6 +5,7 @@ import { SettingsComponentSettingsSchema } from '../utils/settings-component';
 import { type DataComponent } from '../utils/types';
 import { useGetCategory } from '~/utils/services/TimelineService';
 import { useParseSettings } from '../utils/parse-settings';
+import { ListSkeleton } from '../../base/skeleton';
 import { Placeholder } from '../utils/placeholder';
 import { selectItems } from '~/utils/timeline-items';
 import { getBlockStyle } from '../utils/block-style';
@@ -26,7 +27,8 @@ export const TimelineBlock: FC<DataComponent> = ({ data, className }) => {
   const style = getBlockStyle(settings);
   const query = useGetCategory(Number(data?.content));
 
-  if (query.isLoading || query.isError) {
+  if (query.isLoading) return <ListSkeleton rows={3} />;
+  if (query.isError) {
     return <Placeholder>Pick Timeline items</Placeholder>;
   }
 

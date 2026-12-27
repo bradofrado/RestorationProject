@@ -96,16 +96,17 @@ const replaceDocument = (
 
 /** Text looks the same as in a published essay */
 const editorClass = [
-  '[&_.bn-editor]:font-serif [&_.bn-editor]:text-[19px]',
+  '[&_.bn-editor]:font-sans [&_.bn-editor]:text-lg',
   '[&_.bn-editor]:leading-[1.7] [&_.bn-editor]:text-ink',
   '[&_.bn-editor]:!outline-none',
+  '[&_[data-content-type=heading]]:font-serif',
   '[&_[data-content-type=heading]]:!text-xl',
   '[&_[data-content-type=heading]]:!leading-tight',
   '[&_[data-content-type=heading]_*]:!font-normal',
   // Headers have no level attribute when they use the default, level 1
-  '[&_[data-content-type=heading]:not([data-level])]:!text-[32px]',
-  '[&_[data-level="1"]]:!text-[32px] [&_[data-level="2"]]:!text-[32px]',
-  '[&_[data-level="3"]]:!text-2xl',
+  '[&_[data-content-type=heading]:not([data-level])]:!text-[clamp(36px,4vw,42px)]',
+  '[&_[data-level="1"]]:!text-[clamp(36px,4vw,42px)]',
+  '[&_[data-level="2"]]:!text-[28px] [&_[data-level="3"]]:!text-[22px]',
   // The hint for an empty block goes beside a quote's card, so draw it inside
   '[&_[data-content-type=sourceQuote]]:after:!content-none',
   '[&_.bn-has-placeholder_[data-quote-text]]:before:pointer-events-none',

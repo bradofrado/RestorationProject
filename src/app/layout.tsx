@@ -1,9 +1,7 @@
 import { ClerkProvider } from '@clerk/nextjs';
 import { type Metadata } from 'next';
 import { Libre_Caslon_Text, Public_Sans } from 'next/font/google';
-import { Suspense } from 'react';
 import '~/styles/globals.css';
-import { QueryStateProvider } from '~/utils/components/hooks/query-state';
 import { LocalizationProvider } from '~/utils/localization';
 import { ServiceContainer } from '~/utils/react-service-container';
 import { TrpcProvider } from '~/utils/trpc';
@@ -45,15 +43,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           signInFallbackRedirectUrl="/timeline"
           signUpFallbackRedirectUrl="/profile"
         >
-          <Suspense>
-            <QueryStateProvider>
-              <TrpcProvider>
-                <ServiceContainer providers={[]}>
-                  <LocalizationProvider>{children}</LocalizationProvider>
-                </ServiceContainer>
-              </TrpcProvider>
-            </QueryStateProvider>
-          </Suspense>
+          {/* No Suspense around this. Without JavaScript, readers would only see
+              its fallback, because the header waits for who is signed in. */}
+          <TrpcProvider>
+            <ServiceContainer providers={[]}>
+              <LocalizationProvider>{children}</LocalizationProvider>
+            </ServiceContainer>
+          </TrpcProvider>
         </ClerkProvider>
       </body>
     </html>

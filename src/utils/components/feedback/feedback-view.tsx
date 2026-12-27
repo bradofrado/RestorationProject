@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { api, type RouterOutputs } from '~/utils/api';
 import { FEEDBACK_KINDS, type FeedbackKind } from '~/utils/types/feedback';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { SelectDropdown } from '../base/select-dropdown';
 
 type Feedback = RouterOutputs['feedback']['getFeedback']['feedback'][number];
@@ -49,7 +50,7 @@ export const FeedbackView = () => {
       {query.error ? (
         <p role="alert">Could not load the feedback. Reload to try again.</p>
       ) : !query.data ? (
-        <p>Loading…</p>
+        <ListSkeleton lines={3} />
       ) : feedback.length === 0 ? (
         <p>No feedback to show.</p>
       ) : (

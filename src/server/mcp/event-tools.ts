@@ -270,7 +270,7 @@ const updateEventsTool = defineTool({
   name: 'update_events',
   title: 'Update events',
   description:
-    'Changes 1 to 50 events as one change that can be undone together. Send only the fields that change. A new link, date or text needs a quote. Show the person the changes and wait for a yes first.',
+    'Changes 1 to 50 events as one change that can be undone together. Send only the fields that change. A new link, date or text needs a quote, but fixing typos in the text does not. Show the person the changes and wait for a yes first.',
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,
@@ -312,7 +312,7 @@ const updateEventsTool = defineTool({
             .max(50)
             .optional()
             .describe(
-              'One for each link that is new, and at least one when the date or text changes'
+              'One for each link that is new, and at least one when the date or text changes. Not needed when the text only gets typos fixed.'
             ),
         })
       )

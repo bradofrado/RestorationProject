@@ -6,7 +6,7 @@ import {
   readLastChange,
   readStoredValues,
 } from '../fixtures/changes';
-import { seedEvent, seedTopic } from '../fixtures/events';
+import { readEvent, seedEvent, seedTopic } from '../fixtures/events';
 import {
   createSuggestion,
   source,
@@ -192,6 +192,16 @@ describe('through Claude', () => {
       );
     expect(await update({ version: 4 })).toContain('Someone else changed');
     expect(await update({ text: 'New' })).toContain('needs a quote');
+  });
+
+  test('a typo fix of a user needs no quote, and waits for review', async () => {
+    const { id } = await seedEvent({ text: 'Joseph obtians the plates' });
+    const answer = await claudeFor('user').ask('update_events', {
+      events: [{ id, version: 0, text: 'Joseph obtains the plates' }],
+      reason: 'A typo',
+    });
+    expect(answer).toMatchObject({ status: 'sent_for_review' });
+    expect((await readEvent(id)).text).toBe('Joseph obtians the plates');
   });
 
   test('list_changes only gives a user their own suggestions', async () => {

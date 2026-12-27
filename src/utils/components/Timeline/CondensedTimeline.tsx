@@ -50,7 +50,7 @@ const TimelineRow = ({ item }: { item: DatedItem }) => {
         <p className="font-sans text-base font-semibold leading-[27px] text-red">
           {formatEventDate(item.date, item.endDate)}
         </p>
-        <p className="font-serif text-lg leading-[1.6] [overflow-wrap:anywhere]">
+        <p className="text-lg leading-[1.6] [overflow-wrap:anywhere]">
           <span>{item.text}</span>
           <Citations links={item.links} />
         </p>

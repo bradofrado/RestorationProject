@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api, type RouterOutputs } from '~/utils/api';
 import { SUGGEST_URL } from '~/utils/types/suggestions';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { describeEditError } from '../edit/describe-edit-error';
 import { describeSuggestion } from './describe-suggestion';
 
@@ -39,7 +40,7 @@ export const MySuggestions = () => {
           Could not load your suggestions. Reload to try again.
         </p>
       ) : !query.data ? (
-        <p className="mt-4">Loading…</p>
+        <ListSkeleton className="mt-4" />
       ) : suggestions.length === 0 ? (
         <p className="mt-4">You have not suggested anything yet.</p>
       ) : (

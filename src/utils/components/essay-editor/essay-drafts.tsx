@@ -17,6 +17,7 @@ import { getPageUrl } from '~/utils/get-page-url';
 import { getHistoryUrl } from '~/utils/types/history';
 import { useGetCategories } from '~/utils/services/TimelineService';
 import Button from '../base/buttons/button';
+import { DraftSkeleton, TextSkeleton } from '../base/skeleton';
 import { describeError, getErrorCode } from './describe-error';
 import { DetailsForm } from './details-form';
 import { type ReplaceDocument } from './essay-editor';
@@ -26,7 +27,7 @@ import { isFillingIn, useNewerDrafts } from './use-newer-drafts';
 
 const EssayEditor = dynamic(() => import('./essay-editor'), {
   ssr: false,
-  loading: () => <p>Loading the editor…</p>,
+  loading: () => <TextSkeleton />,
 });
 
 export const EssayDraftPage = ({ pageId }: { pageId: string }) => (
@@ -63,7 +64,7 @@ const EssayDraft = ({ pageId }: { pageId: string }) => {
   if (query.data === null) {
     return <p>This essay has not been copied to the new editor yet.</p>;
   }
-  if (!query.data || !categories) return <p>Loading…</p>;
+  if (!query.data || !categories) return <DraftSkeleton />;
   if (!query.data.access.canEdit) return <DraftViewer draft={query.data} />;
 
   return (
