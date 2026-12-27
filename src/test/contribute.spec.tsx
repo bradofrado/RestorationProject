@@ -21,6 +21,13 @@ describe('/contribute', () => {
     ).toHaveAttribute('href', '/contribute');
   });
 
+  it('says that the assistant may send feedback', () => {
+    render(<ContributePage />);
+    expect(
+      screen.getByText(/may send a note about it to the site's team/)
+    ).toHaveTextContent('you can ask it not to');
+  });
+
   it('shows the steps for Claude first', () => {
     render(<ContributePage />);
     expect(tab('Claude')).toHaveAttribute('aria-selected', 'true');

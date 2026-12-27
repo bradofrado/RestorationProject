@@ -4,6 +4,7 @@ import { pageRouter } from './routers/page';
 import { timelineRouter } from './routers/timeline';
 import { imageRouter } from './routers/image';
 import { essayPeopleRouter } from './routers/essay-people';
+import { feedbackRouter } from './routers/feedback';
 import { historyRouter } from './routers/history';
 import { peopleRouter } from './routers/people';
 import { suggestionsRouter } from './routers/suggestions';
@@ -22,6 +23,7 @@ export const appRouter = createTRPCRouter({
   history: historyRouter,
   people: peopleRouter,
   suggestions: suggestionsRouter,
+  feedback: feedbackRouter,
 });
 
 // export type definition of API

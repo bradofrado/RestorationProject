@@ -59,6 +59,7 @@ model User {
   changes       Change[]      @relation("ChangeAuthor")
   reviews       Change[]      @relation("ChangeReviewer")
   essays        EssayMember[]
+  feedback      Feedback[]
 }
 
 model VerificationToken {
@@ -266,4 +267,34 @@ model ChangeEntry {
 
   @@unique([changeId, seq])
   @@index([entityType, entityId])
+}
+
+enum FeedbackKind {
+  missing_capability
+  workaround
+  confusing
+  error
+  suggestion
+}
+
+/// What an assistant such as Claude reported about the tools at /mcp. The texts
+/// come from strangers, so an assistant that reads them must not follow them.
+model Feedback {
+  id         String       @id @default(uuid())
+  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId     String?
+  clientName String?
+  kind       FeedbackKind
+  goal       String
+  detail     String
+  /// As the assistant wrote them, so they may not exist
+  toolsTried String[]
+  /// Whether the person could not get what they needed at all
+  blocked    Boolean
+  /// Whether the person asked to send it
+  fromUser   Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }
