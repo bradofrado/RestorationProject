@@ -2,14 +2,12 @@ import { afterAll, beforeEach, vi } from 'vitest';
 import { prisma } from '~/server/db';
 import { seedUsers } from '../fixtures/users';
 import { clearTables } from './database';
+import { fakeClerk } from './fake-clerk';
 import { revalidated } from './revalidated';
 
-vi.mock('~/server/auth', async () => {
-  const { requestSession } = await import('./session');
-  return {
-    getServerAuthSession: () =>
-      Promise.resolve(requestSession.getStore() ?? null),
-  };
+vi.mock('@clerk/nextjs/server', async () => {
+  const { fakeClerk } = await import('./fake-clerk');
+  return { auth: fakeClerk.auth, currentUser: fakeClerk.currentUser };
 });
 
 vi.mock('next/cache', async () => {
@@ -17,11 +15,9 @@ vi.mock('next/cache', async () => {
   return { revalidatePath: (path: string) => revalidated.add(path) };
 });
 
-// CI does not build its native part, and no test here checks a password
-vi.mock('argon2', () => ({ default: {} }));
-
 beforeEach(async () => {
   await clearTables(prisma);
+  fakeClerk.reset();
   await seedUsers();
   revalidated.clear();
 });

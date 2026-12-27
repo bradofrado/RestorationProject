@@ -19,19 +19,19 @@ export const historyRouter = createTRPCRouter({
   getChanges: editableProcedure
     .input(historyFilterSchema.extend({ cursor: z.string().optional() }))
     .query(async ({ input: { cursor, ...filter }, ctx }) => {
-      await ctx.logger.info('GetChanges', ctx.session.user);
+      await ctx.logger.info('GetChanges', ctx.viewer);
 
       return await getChanges({ db: ctx.prisma, filter, cursor });
     }),
   getChange: editableProcedure
     .input(z.string())
     .query(async ({ input, ctx }) => {
-      await ctx.logger.info(`GetChange: ${input}`, ctx.session.user);
+      await ctx.logger.info(`GetChange: ${input}`, ctx.viewer);
 
       return await getChange({ db: ctx.prisma, id: input });
     }),
   getAuthors: editableProcedure.query(async ({ ctx }) => {
-    await ctx.logger.info('GetAuthors', ctx.session.user);
+    await ctx.logger.info('GetAuthors', ctx.viewer);
 
     return await getChangeAuthors(ctx.prisma);
   }),
@@ -39,11 +39,11 @@ export const historyRouter = createTRPCRouter({
   undoChange: protectedProcedure
     .input(z.string())
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info(`UndoChange: ${input}`, ctx.session.user);
+      await ctx.logger.info(`UndoChange: ${input}`, ctx.viewer);
 
       const { changeId, isTimelineChanged, essayUrls } = await undoChange({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         changeId: input,
       });
       if (isTimelineChanged) await revalidateEvents(ctx.prisma);
@@ -55,12 +55,12 @@ export const historyRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(
         `RestoreEssayVersion: ${input.entryId}, ${input.side}`,
-        ctx.session.user
+        ctx.viewer
       );
 
       return await restoreEssayVersion({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         ...input,
       });
     }),

@@ -17,8 +17,9 @@ if (env.DATABASE_URL) {
 
 for (let attempt = 1; ; attempt++) {
   const { status, stdout, stderr } = spawnSync(
-    'npx',
-    ['prisma', 'migrate', 'deploy'],
+    // The package script that runs this puts it on the PATH
+    'prisma',
+    ['migrate', 'deploy'],
     { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
   );
   process.stdout.write(stdout ?? '');

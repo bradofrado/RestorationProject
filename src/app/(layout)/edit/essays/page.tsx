@@ -1,6 +1,6 @@
 import { type Metadata, type NextPage } from 'next';
 import { redirect } from 'next/navigation';
-import { getServerAuthSession } from '~/server/auth';
+import { getViewer } from '~/server/auth';
 import { canEdit } from '~/utils/can-edit';
 import { EssayDraftPage } from '~/utils/components/essay-editor/essay-drafts';
 import { EditTabs } from '../edit-tabs';
@@ -14,15 +14,15 @@ interface EditEssaysPageProps {
 const EditEssaysPage: NextPage<EditEssaysPageProps> = async ({
   searchParams,
 }) => {
-  const session = await getServerAuthSession();
-  if (!session?.user) redirect('/login');
-  if (!canEdit(session)) redirect('/');
+  const viewer = await getViewer();
+  if (!viewer) redirect('/login');
+  if (!canEdit(viewer)) redirect('/');
 
   const { id } = await searchParams;
   return typeof id === 'string' ? (
     <EssayDraftPage key={id} pageId={id} />
   ) : (
-    <EditTabs tab="page" />
+    <EditTabs tab="page" viewer={viewer} />
   );
 };
 

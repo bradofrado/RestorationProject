@@ -1,7 +1,7 @@
 import { type Metadata, type NextPage } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { getServerAuthSession } from '~/server/auth';
+import { getViewer } from '~/server/auth';
 import { getCategories } from '~/server/dao/categoriesDAO';
 import { findEssay } from '~/server/dao/essayDAO';
 import { getPages } from '~/server/dao/pageDAO';
@@ -16,7 +16,7 @@ interface EssayPageProps {
 }
 
 const loadEssay = cache(async (url: string, isPreview: boolean) => {
-  const isEditor = canEdit(await getServerAuthSession());
+  const isEditor = canEdit(await getViewer());
   return (
     (await findEssay({ db: prisma, url, isEditor, isPreview })) ?? notFound()
   );

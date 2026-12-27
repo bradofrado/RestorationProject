@@ -27,7 +27,7 @@ export const timelineRouter = createTRPCRouter({
   getCategory: publicProcedure
     .input(z.number())
     .query(async ({ input, ctx }) => {
-      await ctx.logger.info(`GetCategory: ${input}`, ctx.session?.user);
+      await ctx.logger.info(`GetCategory: ${input}`, ctx.viewer ?? undefined);
 
       return await getCategory({ id: input, db: ctx.prisma });
     }),
@@ -38,9 +38,9 @@ export const timelineRouter = createTRPCRouter({
       })
     )
     .query(async ({ ctx, input }) => {
-      await ctx.logger.info(`GetCategories`, ctx.session?.user);
+      await ctx.logger.info(`GetCategories`, ctx.viewer ?? undefined);
 
-      if (input.includeDeleted && !canEdit(ctx.session)) {
+      if (input.includeDeleted && !canEdit(ctx.viewer)) {
         throw new TRPCError({
           code: 'UNAUTHORIZED',
           message: 'Only editors and admins can see deleted topics',
@@ -51,11 +51,11 @@ export const timelineRouter = createTRPCRouter({
   createCategory: protectedProcedure
     .input(topicFieldsSchema)
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info('CreateCategory', ctx.session.user);
+      await ctx.logger.info('CreateCategory', ctx.viewer);
 
       const topic = await createTopic({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         topic: input,
       });
       await revalidateEvents(ctx.prisma);
@@ -66,12 +66,12 @@ export const timelineRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(
         `UpdateCategory: ${input.id}, version ${input.version}`,
-        ctx.session.user
+        ctx.viewer
       );
 
       const topic = await updateTopic({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         topic: input,
       });
       await revalidateEvents(ctx.prisma);
@@ -85,11 +85,11 @@ export const timelineRouter = createTRPCRouter({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info(`DeleteCategory: ${input.id}`, ctx.session.user);
+      await ctx.logger.info(`DeleteCategory: ${input.id}`, ctx.viewer);
 
       await setTopicDeleted({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         ...input,
       });
       await revalidateEvents(ctx.prisma);
@@ -97,11 +97,11 @@ export const timelineRouter = createTRPCRouter({
   createTimeline: protectedProcedure
     .input(eventFieldsSchema)
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info('CreateTimeline', ctx.session.user);
+      await ctx.logger.info('CreateTimeline', ctx.viewer);
 
       const event = await createEvent({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         event: input,
       });
       await revalidateEvents(ctx.prisma);
@@ -112,12 +112,12 @@ export const timelineRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(
         `UpdateTimeline: ${input.id}, version ${input.version}`,
-        ctx.session.user
+        ctx.viewer
       );
 
       const event = await updateEvent({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         event: input,
       });
       await revalidateEvents(ctx.prisma);
@@ -126,11 +126,11 @@ export const timelineRouter = createTRPCRouter({
   deleteTimeline: protectedProcedure
     .input(z.number())
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info(`DeleteTimeline: ${input}`, ctx.session.user);
+      await ctx.logger.info(`DeleteTimeline: ${input}`, ctx.viewer);
 
       await deleteEvent({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         id: input,
       });
       await revalidateEvents(ctx.prisma);

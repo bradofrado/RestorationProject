@@ -16,9 +16,9 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 
 ## Commands
 
-- `npm run compose`: local Postgres with sample data
-- `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`
-- `npm run test:integration`: requests to the API against a separate test database (`tests/integration/README.md`)
+- `pnpm compose`: local Postgres with sample data
+- `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`
+- `pnpm test:integration`: requests to the API against a separate test database (`tests/integration/README.md`)
 
 ## Before you finish
 

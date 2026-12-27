@@ -1,12 +1,11 @@
 /** @jest-environment node */
-import { type Session } from 'next-auth';
 import { POST } from '~/app/api/upload/route';
 import { pageRouter } from '~/server/api/routers/page';
-import { getServerAuthSession } from '~/server/auth';
+import { getViewer } from '~/server/auth';
 import { uploadImage } from '~/server/dao/image';
-import { type UserRole } from '~/utils/types/auth';
+import { type User, type UserRole } from '~/utils/types/auth';
 
-jest.mock('src/server/auth', () => ({ getServerAuthSession: jest.fn() }));
+jest.mock('src/server/auth', () => ({ getViewer: jest.fn() }));
 jest.mock('src/server/db', () => ({ prisma: {} }));
 jest.mock('src/server/dao/image', () => ({
   uploadImage: jest.fn(() => Promise.resolve({ url: '/image.png' })),
@@ -18,9 +17,11 @@ jest.mock('superjson', () => ({
   deserialize: (x: unknown) => x,
 }));
 
-const createSession = (role: UserRole): Session => ({
-  user: { id: '1', name: 'Name', email: 'a@example.com', role },
-  expires: '',
+const createViewer = (role: UserRole): User => ({
+  id: '1',
+  name: 'Name',
+  email: 'a@example.com',
+  role,
 });
 
 const pages = [
@@ -37,9 +38,9 @@ const find = ({ where = {} }: { where?: Where }) =>
     )
   );
 
-const createCaller = (session: Session | null) =>
+const createCaller = (viewer: User | null) =>
   pageRouter.createCaller({
-    session,
+    viewer,
     logger: { info: () => Promise.resolve() },
     prisma: {
       page: {
@@ -52,9 +53,9 @@ const createCaller = (session: Session | null) =>
 
 describe.each([
   ['signed out', null],
-  ['signed in without the edit role', createSession('user')],
-])('someone %s', (_, session) => {
-  const caller = createCaller(session);
+  ['signed in without the edit role', createViewer('user')],
+])('someone %s', (_, viewer) => {
+  const caller = createCaller(viewer);
 
   it('only gets published essays', async () => {
     expect((await caller.getPages()).map(({ url }) => url)).toEqual(['live']);
@@ -83,7 +84,7 @@ describe.each([
   });
 
   it('cannot upload', async () => {
-    jest.mocked(getServerAuthSession).mockResolvedValue(session);
+    jest.mocked(getViewer).mockResolvedValue(viewer);
     const response = await POST(createUpload());
     expect(response.status).toBe(401);
     expect(uploadImage).not.toHaveBeenCalled();
@@ -91,7 +92,7 @@ describe.each([
 });
 
 describe.each(['edit', 'admin'] as const)('the role %s', (role) => {
-  const caller = createCaller(createSession(role));
+  const caller = createCaller(createViewer(role));
 
   it('also gets essays that are not published', async () => {
     const urls = (await caller.getPages()).map(({ url }) => url);
@@ -99,7 +100,7 @@ describe.each(['edit', 'admin'] as const)('the role %s', (role) => {
   });
 
   it('can upload', async () => {
-    jest.mocked(getServerAuthSession).mockResolvedValue(createSession(role));
+    jest.mocked(getViewer).mockResolvedValue(createViewer(role));
     expect((await POST(createUpload())).status).toBe(200);
   });
 });

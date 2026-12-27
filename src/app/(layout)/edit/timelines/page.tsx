@@ -4,8 +4,8 @@ import { requireAuth } from '~/utils/components/page/protected-routes-hoc';
 
 export const metadata: Metadata = { title: 'Edit timelines' };
 
-const EditTimelinesPage: NextPage = requireAuth(() => {
-  return <EditTabs tab="timeline" />;
+const EditTimelinesPage: NextPage = requireAuth(({ viewer }) => {
+  return <EditTabs tab="timeline" viewer={viewer} />;
 });
 
 export default EditTimelinesPage;

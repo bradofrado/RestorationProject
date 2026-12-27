@@ -3,19 +3,18 @@ import superjson from 'superjson';
 import { GET, POST } from '~/app/api/trpc/[trpc]/route';
 import { type AppRouter } from '~/server/api/root';
 import { type UserRole } from '~/utils/types/auth';
-import { createUser } from '../fixtures/users';
-import { requestSession } from './session';
+import { getClerkId } from '../fixtures/users';
+import { requestClerkId } from './fake-clerk';
 
 export type Visitor = UserRole | 'signed out';
 
 /** A client whose requests go to the site's own route, sent by this visitor */
-export const as = (visitor: Visitor) => {
-  const session =
-    visitor === 'signed out'
-      ? null
-      : { user: createUser(visitor), expires: '2100-01-01T00:00:00.000Z' };
+export const as = (visitor: Visitor) =>
+  asClerkUser(visitor === 'signed out' ? null : getClerkId(visitor));
 
-  return createTRPCProxyClient<AppRouter>({
+/** The same, sent by someone who signed in with this Clerk user */
+export const asClerkUser = (clerkId: string | null) =>
+  createTRPCProxyClient<AppRouter>({
     transformer: superjson,
     links: [
       httpLink({
@@ -23,12 +22,11 @@ export const as = (visitor: Visitor) => {
         fetch: (input, init) => {
           const request = new Request(input as string, init as RequestInit);
           const handler = request.method === 'GET' ? GET : POST;
-          return requestSession.run(session, () => handler(request));
+          return requestClerkId.run(clerkId, () => handler(request));
         },
       }),
     ],
   });
-};
 
 /** The code and message of a request that has to be refused */
 export const refusal = async (request: Promise<unknown>) => {

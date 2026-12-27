@@ -25,7 +25,6 @@ There is lot's of information surrounding the history of the LDS church. Some go
 
 - Right now you have to be an admin to edit the pages, but I want to add "open source" functionality: any user with an account can contribute to the page and timeline item creation that can be approved or rejected by admins
 - Add more settings options to the edit pages: edit color of text, font size, margin, etc.
-- Add forgot your password functionality
 - Migrate the site to Vercel and PostGres--Right now the site is hosted on aws with a local sqlite file, but it would be a lot easier to deploy to vercel, pointing to an external PostGres or MySql database
 
 ## Development
@@ -34,23 +33,56 @@ If you want to contribute to this probject, here is some info about the developm
 
 ### **Getting started**
 
-You need Node 26 and [Docker](https://docs.docker.com/get-started/get-docker/).
+You need Node 26, [pnpm](https://pnpm.io/installation) (`npm install -g pnpm@10`) and [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```sh
-npm install
+pnpm install
 cp .env.example .env     # if you do not have a .env yet
-npx prisma generate
-npm run compose          # starts Postgres, migrates it and adds sample data
-npm run dev
+pnpm prisma generate
+pnpm compose             # starts Postgres, migrates it and adds sample data
+pnpm dev
 ```
 
-Sign in at <http://localhost:3000/login> with `editor@example.com` and `password` to use the editor. This account only exists in the sample data.
+To use the editor, see [Signing in](#signing-in).
 
-- `npm run compose` keeps your data: it applies new migrations, and only adds the sample data to an empty database.
-- `npm run compose:reset` **deletes the local database** and starts again from the sample data.
+- `pnpm compose` keeps your data: it applies new migrations, and only adds the sample data to an empty database.
+- `pnpm compose:reset` **deletes the local database** and starts again from the sample data.
 - If something looks wrong, run `docker compose -f devops/docker-compose.yml logs migrate seed`.
 
 The sample data is in `prisma/seed.sql`. Its timeline events are real, but the essays are short samples and the map positions are made up.
+
+### **Signing in**
+
+[Clerk](https://clerk.com) checks who someone is. What they may do is the `role` in our own `User` table, never in Clerk. `getViewer()` in `src/server/auth.ts` puts the two together on every request, and `src/server/accounts.ts` decides which account someone gets the first time they sign in. Admins change roles at `/edit/people`.
+
+`pnpm dev` works without any Clerk keys: Clerk then makes a temporary development instance and keeps its keys in `.clerk/`. To use the sample accounts, or your own instance:
+
+1. Put `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `.env`. They come from the Clerk dashboard, from `.clerk/`, or from `npx clerk@latest init --accountless` in an empty Next.js project, which needs no Clerk account.
+2. Run `pnpm users:import` to see what it would do, then `pnpm users:import --write`.
+3. Sign in at <http://localhost:3000/login> with the password `witnesses-sample-only` and one of these. If Clerk asks for a code, it is `424242`.
+
+| Email                           | Role    |
+| ------------------------------- | ------- |
+| `admin+clerk_test@example.com`  | `admin` |
+| `editor+clerk_test@example.com` | `edit`  |
+| `user+clerk_test@example.com`   | `user`  |
+
+The sample data is only added to an empty database, so an older local database still has `editor@example.com`, whose password Clerk refuses. `pnpm compose:reset` replaces it.
+
+**Moving the real accounts.** Do this before the release goes live. Put the production `DATABASE_URL` and `CLERK_SECRET_KEY` in `.env.prod`, which git ignores. `withenv-prod` runs any command with that file instead of `.env`:
+
+```sh
+pnpm users:import                             # .env: a Clerk development instance
+pnpm withenv-prod pnpm users:import           # .env.prod: only prints what it would do
+pnpm withenv-prod pnpm users:import --write   # .env.prod: creates the users
+```
+
+The first lines it prints name the database and the kind of Clerk instance, so check them. A variable that is missing from `.env.prod` still comes from `.env`. Try a development instance first, which allows 100 users.
+
+- The import asks about each editor and admin account. The old site never verified emails, so check that each one belongs to the right person.
+- Clerk refuses passwords that were found in a breach, even for imported accounts, and asks for a reset by email instead. That is a setting in the Clerk dashboard.
+- It can run again, and skips accounts that are already in Clerk. Run it once more right before the switch, for people who signed up in between.
+- Someone who signs in with the email of an editor or admin that was not imported is refused, and told to contact the owner.
 
 ### **Stack**
 
@@ -123,11 +155,11 @@ All of the routes will have their own files in /src/server/api/routers. If you n
 
 - The name of the route is a property of an object in `createTRPCRouter`. You have to define the access level of the route (`publicProcedure` for public routes, `protectedProcedure` for users that are logged in, and `criticalProcedure` for users that are admins) then if it takes an input, pass in a schema validator (defined in /src/utils/types), then either query or mutation. If it is a GET request, use query. If it is a POST or anything else, use mutation.
 - Changes to events, topics and essays go through `src/server/services`, which check who may make them. The router only checks the input, calls a service and revalidates pages.
-- Once you get to query or mutation, the properties `input` and `ctx` are passed in as parameters. `input` is just the input that is defined using the schema validator, and `ctx` is an object that has the user session object and the prisma db object to do database operations on.
+- Once you get to query or mutation, the properties `input` and `ctx` are passed in as parameters. `input` is just the input that is defined using the schema validator, and `ctx` is an object that has the person who is signed in (`ctx.viewer`) and the prisma db object to do database operations on.
 
 ### **Prisma**
 
-[Prisma](https://www.prisma.io/) is just an adapter between the database and the typescript allowing the database to essentially have types. You define the database type and schema in /prisma/schema.prisma. When you make an update to a schema, run `npx prisma db push` for the database to see those changes. Then run `npx prisma generate` to update the typescript files for this schema. You can run `npx prisma studio` to run a local server on port 5555 that allows you to inspect the elements of the database.
+[Prisma](https://www.prisma.io/) is just an adapter between the database and the typescript allowing the database to essentially have types. You define the database type and schema in /prisma/schema.prisma. When you make an update to a schema, run `pnpm prisma db push` for the database to see those changes. Then run `pnpm prisma generate` to update the typescript files for this schema. You can run `pnpm prisma studio` to run a local server on port 5555 that allows you to inspect the elements of the database.
 
 Prisma does database joins on its own, but it requires some setup. If you need to join two tables, you need one schema (A) to have a field whose type is another schema (B). Then, in schema B, you need two fields: one of type schema A and another that is the same type as the primary key of schema A. The field with type schema A needs to have this tag `@relation(fields: [pageId], references: [id]` where pageId is the field of the primary key of schema A and id is the actual primary key of schema A. You can go look at examples in schema.prisma if that doesn't make sense :)
 
@@ -135,9 +167,8 @@ Prisma does database joins on its own, but it requires some setup. If you need t
 
 The testing is done in [Jest](https://jestjs.io/). Go ahead and look at the docs and examples of testing already implemented for info. Ideally any new functionality will have an associated test with it.
 
-`npm run test:integration` sends requests to the API against a real Postgres, which it starts with Docker. See [its README](tests/integration/README.md).
+`pnpm test:integration` sends requests to the API against a real Postgres, which it starts with Docker. See [its README](tests/integration/README.md).
 
 Existing functionality that needs tests:
 
 - Saving edit page and edit timeline data to the back end
-- Login functionality

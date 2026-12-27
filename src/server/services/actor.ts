@@ -1,5 +1,4 @@
-import { type Session } from 'next-auth';
-import { type UserRole } from '~/utils/types/auth';
+import { type User, type UserRole } from '~/utils/types/auth';
 import { ServiceError } from './error';
 
 /** Who makes a change, and how it reached the site */
@@ -12,19 +11,25 @@ export interface Actor {
   clientName?: string;
 }
 
-export const websiteActor = ({ user }: Session): Actor => ({
-  userId: user.id,
-  name: user.name,
-  role: user.role,
+export const websiteActor = ({ id, name, role }: User): Actor => ({
+  userId: id,
+  name,
+  role,
   via: 'WEBSITE',
 });
 
-/** Every service that writes calls this first */
+/** Every service that writes to events, topics or essays calls this first */
 export const requireEditor = ({ role }: Actor) => {
   if (role !== 'edit' && role !== 'admin') {
     throw new ServiceError(
       'UNAUTHORIZED',
       'Only editors and admins can do this'
     );
+  }
+};
+
+export const requireAdmin = ({ role }: Actor) => {
+  if (role !== 'admin') {
+    throw new ServiceError('UNAUTHORIZED', 'Only admins can do this');
   }
 };

@@ -1,100 +1,24 @@
-import {
-  type NextAuthOptions,
-  type DefaultSession,
-  getServerSession,
-} from 'next-auth';
-import CredentialsProvider from 'next-auth/providers/credentials';
+import { auth, currentUser } from '@clerk/nextjs/server';
+import { type User } from '~/utils/types/auth';
+import { type AccountResult, connectAccount, dbToUser } from './accounts';
 import { prisma } from './db';
-import { type UserRole, loginSchema } from '~/utils/types/auth';
-import { login } from './dao/authDAO';
 
-/**
- * Module augmentation for `next-auth` types. Allows us to add custom properties to the `session`
- * object and keep type safety.
- *
- * @see https://next-auth.js.org/getting-started/typescript#module-augmentation
- */
-declare module 'next-auth' {
-  interface Session extends DefaultSession {
-    user: {
-      id: string;
-      // ...other properties
-      role: UserRole;
-    } & User;
-  }
+/** Who sent this request, or why the person who signed in gets no account */
+export const getAccount = async (): Promise<
+  AccountResult | { user?: undefined; refusal?: undefined }
+> => {
+  const { userId } = await auth();
+  if (!userId) return {};
 
-  interface User {
-    // ...other properties
-    role: UserRole;
-    email: string;
-    name: string;
-  }
-}
+  // Reads the role every time, so that lowering it works right away
+  const user = await prisma.user.findUnique({ where: { clerkId: userId } });
+  if (user) return { user: dbToUser(user) };
 
-/**
- * Options for NextAuth.js used to configure adapters, providers, callbacks, etc.
- *
- * @see https://next-auth.js.org/configuration/options
- */
-export const authOptions: NextAuthOptions = {
-  callbacks: {
-    session({ session, token }) {
-      if (token) {
-        session.user.id = token.id as string;
-        session.user.role = token.role as UserRole;
-      }
-
-      return session;
-    },
-    jwt({ token, user }) {
-      if (user) {
-        token.id = user.id;
-        token.email = user.email;
-        token.role = user.role;
-      }
-
-      return token;
-    },
-  },
-  providers: [
-    CredentialsProvider({
-      name: 'Credientials',
-      credentials: {
-        email: { label: 'Email', type: 'text' },
-        password: { label: 'Password', type: 'password' },
-      },
-      async authorize(credentials) {
-        if (!credentials || !loginSchema.safeParse(credentials).success) {
-          return null;
-        }
-
-        return await login({ input: credentials, db: prisma });
-      },
-    }),
-    /**
-     * ...add more providers here.
-     *
-     * Most other providers require a bit more work than the Discord provider. For example, the
-     * GitHub provider requires you to add the `refresh_token_expires_in` field to the Account
-     * model. Refer to the NextAuth.js docs for the provider you want to use. Example:
-     *
-     * @see https://next-auth.js.org/providers/github
-     */
-  ],
-  jwt: {
-    maxAge: 15 * 24 * 30 * 60, // 15 days
-  },
-  pages: {
-    signIn: '/login',
-    newUser: '/signup',
-  },
+  // Only asks Clerk the first time that someone signs in
+  const clerkUser = await currentUser();
+  return clerkUser ? await connectAccount(prisma, clerkUser) : {};
 };
 
-/**
- * Wrapper for `getServerSession` so that you don't need to import the `authOptions` in every file.
- *
- * @see https://next-auth.js.org/configuration/nextjs
- */
-export const getServerAuthSession = () => {
-  return getServerSession(authOptions);
-};
+/** The one place that decides who someone is. Null when signed out or refused. */
+export const getViewer = async (): Promise<User | null> =>
+  (await getAccount()).user ?? null;

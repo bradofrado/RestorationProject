@@ -14,9 +14,12 @@ SELECT EXISTS (SELECT 1 FROM "User")
 
 BEGIN;
 
--- Sign in with editor@example.com / password
+-- To sign in with these, import them to Clerk first. See "Signing in" in the README.
+-- Their password is witnesses-sample-only, because Clerk refuses common ones.
 INSERT INTO "User" ("id", "name", "email", "password", "role") VALUES
-  ('local-editor', 'Test Editor', 'editor@example.com', '$argon2id$v=19$m=65536,t=3,p=4$JjiK8US4i2k7BBnowQIqEg$uW1H4sajTSXiVcXL1WIQBe9b86WICDx5AXIOIPlz+iE', 'edit');
+  ('local-admin', 'Test Admin', 'admin+clerk_test@example.com', '$argon2id$v=19$m=65536,t=3,p=4$+pDLsOBT3l28xW///tvecg$7mGCN7Ruw4UFrFaNWdybKTA6cRGBtIVIEhL6k0puCuY', 'admin'),
+  ('local-editor', 'Test Editor', 'editor+clerk_test@example.com', '$argon2id$v=19$m=65536,t=3,p=4$+pDLsOBT3l28xW///tvecg$7mGCN7Ruw4UFrFaNWdybKTA6cRGBtIVIEhL6k0puCuY', 'edit'),
+  ('local-user', 'Test User', 'user+clerk_test@example.com', '$argon2id$v=19$m=65536,t=3,p=4$+pDLsOBT3l28xW///tvecg$7mGCN7Ruw4UFrFaNWdybKTA6cRGBtIVIEhL6k0puCuY', 'user');
 
 INSERT INTO "Page" ("id", "url", "title", "description", "isPublished") VALUES
   ('00000000-0000-4000-8000-000000000001', 'book-of-mormon-translation', 'Book of Mormon translation', 'The translation of the Book of Mormon can be considered the most pivotal question regarding the truthfulness of the restoration. Joseph Smith was the only person that was present during the whole translation process, and all he said was that it was by “the gift and power of God.”', true),

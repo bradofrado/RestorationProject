@@ -9,19 +9,6 @@ export const userRoleSchema = z.custom<UserRole>((val: unknown) => {
   );
 });
 
-export const signupSchema = z.object({
-  name: z.string(),
-  password: z.string(),
-  email: z.string().email(),
-}) satisfies z.Schema<Pick<UserDB, 'email' | 'password' | 'name'>>;
-export type Signup = z.infer<typeof signupSchema>;
-
-export const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string(),
-}) satisfies z.Schema<Pick<UserDB, 'email' | 'password'>>;
-export type Login = z.infer<typeof loginSchema>;
-
 export const userSchema = z.object({
   email: z.string(),
   name: z.string(),

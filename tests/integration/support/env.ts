@@ -9,9 +9,7 @@ export const TEST_DATABASE_URL =
 export const TEST_ENV = {
   NODE_ENV: 'test',
   DATABASE_URL: TEST_DATABASE_URL,
-  NEXTAUTH_SECRET: 'integration',
-  NEXTAUTH_URL: 'http://localhost:3000',
-  DISCORD_CLIENT_ID: '',
-  DISCORD_CLIENT_SECRET: '',
+  CLERK_SECRET_KEY: '',
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: '',
   BLOB_READ_WRITE_TOKEN: '',
 };

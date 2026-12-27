@@ -23,21 +23,21 @@ import { essayDraftSchema } from '~/utils/essay-document/schema';
 
 export const pageRouter = createTRPCRouter({
   getPages: publicProcedure.query(async ({ ctx }) => {
-    await ctx.logger.info('GetPages', ctx.session?.user);
+    await ctx.logger.info('GetPages', ctx.viewer ?? undefined);
 
     return await getPages({
       db: ctx.prisma,
-      isPublished: canEdit(ctx.session) ? undefined : true,
+      isPublished: canEdit(ctx.viewer) ? undefined : true,
     });
   }),
   getPageNames: publicProcedure.query(async ({ ctx }) => {
-    await ctx.logger.info('GetPageNames', ctx.session?.user);
+    await ctx.logger.info('GetPageNames', ctx.viewer ?? undefined);
 
     const pages = await ctx.prisma.page.findMany({
       select: { url: true },
       where: {
         isDeleted: false,
-        isPublished: canEdit(ctx.session) ? undefined : true,
+        isPublished: canEdit(ctx.viewer) ? undefined : true,
       },
     });
 
@@ -46,7 +46,7 @@ export const pageRouter = createTRPCRouter({
   getEssayDraft: editableProcedure
     .input(z.string())
     .query(async ({ input, ctx }) => {
-      await ctx.logger.info(`GetEssayDraft: ${input}`, ctx.session.user);
+      await ctx.logger.info(`GetEssayDraft: ${input}`, ctx.viewer);
 
       return await getEssayDraft({ db: ctx.prisma, pageId: input });
     }),
@@ -62,12 +62,12 @@ export const pageRouter = createTRPCRouter({
       // Drafts save often, so this does not log the document
       await ctx.logger.info(
         `SaveEssayDraft: ${input.pageId}, revision ${input.revision}`,
-        ctx.session.user
+        ctx.viewer
       );
 
       return await saveEssayDraft({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         ...input,
       });
     }),
@@ -76,12 +76,12 @@ export const pageRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       await ctx.logger.info(
         `PublishEssay: ${input.pageId}, revision ${input.revision}`,
-        ctx.session.user
+        ctx.viewer
       );
 
       const { url } = await publishEssay({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         ...input,
       });
       revalidateEssays(url);
@@ -89,11 +89,11 @@ export const pageRouter = createTRPCRouter({
   unpublishEssay: protectedProcedure
     .input(z.string())
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info(`UnpublishEssay: ${input}`, ctx.session.user);
+      await ctx.logger.info(`UnpublishEssay: ${input}`, ctx.viewer);
 
       const { url } = await unpublishEssay({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         pageId: input,
       });
       revalidateEssays(url);
@@ -101,25 +101,22 @@ export const pageRouter = createTRPCRouter({
   createEssay: protectedProcedure
     .input(essayDetailsSchema)
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info('CreateEssay', ctx.session.user);
+      await ctx.logger.info('CreateEssay', ctx.viewer);
 
       return await createEssay({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         details: input,
       });
     }),
   updateEssayDetails: protectedProcedure
     .input(z.object({ pageId: z.string(), details: essayDetailsSchema }))
     .mutation(async ({ input, ctx }) => {
-      await ctx.logger.info(
-        `UpdateEssayDetails: ${input.pageId}`,
-        ctx.session.user
-      );
+      await ctx.logger.info(`UpdateEssayDetails: ${input.pageId}`, ctx.viewer);
 
       const { oldUrl } = await updateEssayDetails({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         ...input,
       });
       revalidateEssays(oldUrl, input.details.url);
@@ -127,11 +124,11 @@ export const pageRouter = createTRPCRouter({
   deletePage: protectedProcedure
     .input(z.string())
     .mutation(async ({ ctx, input }) => {
-      await ctx.logger.info(`DeletePage: ${input}`, ctx.session.user);
+      await ctx.logger.info(`DeletePage: ${input}`, ctx.viewer);
 
       const { url } = await deleteEssay({
         db: ctx.prisma,
-        actor: websiteActor(ctx.session),
+        actor: websiteActor(ctx.viewer),
         pageId: input,
       });
       revalidateEssays(url);

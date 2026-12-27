@@ -15,7 +15,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Necessary for Next auth
+// Accounts signed in with NextAuth until Clerk replaced it. Going back a release
+// needs these tables.
 model Account {
   id                String  @id @default(cuid())
   userId            String
@@ -50,6 +51,8 @@ model User {
   password      String
   image         String?
   role          String    @default("user")
+  /// Empty until the person first signs in with Clerk
+  clerkId       String?   @unique
   accounts      Account[]
   sessions      Session[]
   logs          Logging[]

@@ -21,25 +21,26 @@ jobs:
       - name: '☁️ checkout repository'
         uses: actions/checkout@v2
 
+      - name: '🔧 setup pnpm'
+        uses: pnpm/action-setup@v4
+
       - name: '🔧 setup node'
-        uses: actions/setup-node@v2.1.5
+        uses: actions/setup-node@v4
         with:
           node-version: 26
-
-      - name: '🔧 install npm@latest'
-        run: npm i -g npm@latest
+          cache: pnpm
 
       - name: '📦 install dependencies'
-        uses: bahmutov/npm-install@v1
+        run: pnpm install --frozen-lockfile
 
       - name: 'generate prisma types'
-        run: npx prisma generate
+        run: pnpm prisma generate
 
       - name: 'Set up environment variables'
         run: cat .env.development > .env
 
       - name: '🔍 run tests'
-        run: npm run test --if-present
+        run: pnpm test
 
   lint:
     name: Code standards
@@ -49,31 +50,32 @@ jobs:
       - name: '☁️ checkout repository'
         uses: actions/checkout@v2
 
+      - name: '🔧 setup pnpm'
+        uses: pnpm/action-setup@v4
+
       - name: '🔧 setup node'
-        uses: actions/setup-node@v2.1.5
+        uses: actions/setup-node@v4
         with:
           node-version: 26
-
-      - name: '🔧 install npm@latest'
-        run: npm i -g npm@latest
+          cache: pnpm
 
       - name: '📦 install dependencies'
-        uses: bahmutov/npm-install@v1
+        run: pnpm install --frozen-lockfile
 
       - name: 'Generate prisma types'
-        run: npx prisma generate
+        run: pnpm prisma generate
 
       - name: 'Set up environment variables'
         run: cat .env.development > .env
 
       - name: '🔍 lint code'
-        run: npm run lint --if-present
+        run: pnpm lint
 
       - name: 'Generate route types'
-        run: npx next typegen
+        run: pnpm next typegen
 
       - name: '🔍 check types'
-        run: npm run typecheck
+        run: pnpm typecheck
 
   integration:
     name: Integration tests
@@ -97,21 +99,22 @@ jobs:
       - name: '☁️ checkout repository'
         uses: actions/checkout@v2
 
+      - name: '🔧 setup pnpm'
+        uses: pnpm/action-setup@v4
+
       - name: '🔧 setup node'
-        uses: actions/setup-node@v2.1.5
+        uses: actions/setup-node@v4
         with:
           node-version: 26
-
-      - name: '🔧 install npm@latest'
-        run: npm i -g npm@latest
+          cache: pnpm
 
       - name: '📦 install dependencies'
-        uses: bahmutov/npm-install@v1
+        run: pnpm install --frozen-lockfile
 
       - name: 'generate prisma types'
-        run: npx prisma generate
+        run: pnpm prisma generate
 
       - name: '🔍 run integration tests'
-        run: npm run test:integration
+        run: pnpm test:integration
         env:
           INTEGRATION_DB: external
