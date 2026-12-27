@@ -31,6 +31,7 @@ const TOOLS = [
   'get_essay',
   'create_essay',
   'edit_essay',
+  'send_feedback',
 ];
 
 /** Input that every tool accepts, for an event and topic that exist */
@@ -96,6 +97,12 @@ const createInputs = async (
       revision: 0,
       changes: [{ op: 'delete', id: 'a' }],
       reason: 'Not needed',
+    },
+    send_feedback: {
+      kind: 'suggestion',
+      goal: 'Add an event',
+      detail: 'The review takes too long',
+      blocked: false,
     },
   };
 };
@@ -176,6 +183,7 @@ test('Claude gets the guide when it connects', async () => {
     }
   );
   expect(instructions).toContain('Never write a link or a quote from memory');
+  expect(instructions).toContain('Call send_feedback, once for each issue');
 });
 
 describe('each role', () => {

@@ -3,6 +3,7 @@ import { Suspense, type FC } from 'react';
 import TabControl, { type TabItem } from '~/utils/components/base/tab';
 import { EssayPicker } from '~/utils/components/essay-editor/essay-picker';
 import { EditTimelineItems } from '~/utils/components/edit/edit-timeline-items';
+import { FeedbackView } from '~/utils/components/feedback/feedback-view';
 import { HistoryView } from '~/utils/components/history/history-view';
 import { PeopleView } from '~/utils/components/people/people-view';
 import { ReviewLabel } from '~/utils/components/suggestions/review-label';
@@ -11,7 +12,7 @@ import { canEdit } from '~/utils/can-edit';
 import { type User } from '~/utils/types/auth';
 import { type HistoryFilter } from '~/utils/types/history';
 
-type Tab = 'page' | 'timeline' | 'history' | 'review' | 'people';
+type Tab = 'page' | 'timeline' | 'history' | 'review' | 'people' | 'feedback';
 
 interface EditTabsProps {
   tab: Tab;
@@ -54,6 +55,12 @@ export const EditTabs: FC<EditTabsProps> = ({ tab, viewer, filter }) => {
         label: 'People',
         component: <PeopleView viewerId={viewer.id} />,
         href: '/edit/people',
+      },
+      {
+        tab: 'feedback',
+        label: 'Feedback',
+        component: <FeedbackView />,
+        href: '/edit/feedback',
       }
     );
   }

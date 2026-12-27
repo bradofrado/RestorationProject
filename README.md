@@ -98,7 +98,7 @@ Whoever creates an essay owns it. Owners invite others with a link, under **Peop
 
 ### **Claude (MCP server)**
 
-Anyone with an account can connect Claude to `/mcp` to find, add, change and delete timeline events, and to read, create and edit the drafts of essays that they have access to. No tool can publish an essay. What editors and admins change on the timeline is live right away. What anyone else sends is a suggestion, which readers cannot see until an admin approves it at `/edit/review`. The code is in `src/server/mcp`: the tools call the same services as the website, and `guide.ts` is what Claude is told about the site. Everything it changes is in the history at `/edit/history`, and can be undone there.
+Anyone with an account can connect Claude to `/mcp` to find, add, change and delete timeline events, and to read, create and edit the drafts of essays that they have access to. No tool can publish an essay. Claude can also report what the tools could not do, which admins read at `/edit/feedback`. What editors and admins change on the timeline is live right away. What anyone else sends is a suggestion, which readers cannot see until an admin approves it at `/edit/review`. The code is in `src/server/mcp`: the tools call the same services as the website, and `guide.ts` is what Claude is told about the site. Everything it changes is in the history at `/edit/history`, and can be undone there.
 
 It is off until `MCP_RESOURCE_URL` is set to the exact address that people connect to, such as `https://witnessesoftherestoration.com/mcp`. Clerk only accepts tokens that were issued for that address. In the Clerk dashboard:
 
