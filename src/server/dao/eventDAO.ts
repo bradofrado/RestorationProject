@@ -139,6 +139,8 @@ export interface LikelyDuplicate {
   text: string;
   links: string[];
   because: Similarity[];
+  /** Who suggested it */
+  authorId?: string | null;
 }
 
 const readSuggestedEvents = async (db: Db) => {
@@ -148,7 +150,13 @@ const readSuggestedEvents = async (db: Db) => {
       entityId: null,
       change: { status: 'PENDING' },
     },
-    select: { id: true, entityType: true, before: true, after: true },
+    select: {
+      id: true,
+      entityType: true,
+      before: true,
+      after: true,
+      change: { select: { authorId: true } },
+    },
   });
   return entries.flatMap((entry) => {
     const { type, after } = parseEntity(entry);
@@ -156,6 +164,7 @@ const readSuggestedEvents = async (db: Db) => {
     return {
       id: entry.id,
       isSuggestion: true,
+      authorId: entry.change.authorId,
       date: after.date && toEventDate(new Date(after.date), after.type),
       endDate: after.endDate && toEventDate(new Date(after.endDate)),
       text: after.text,

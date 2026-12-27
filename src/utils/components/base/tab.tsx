@@ -9,7 +9,7 @@ function classNames(...classes: (string | undefined)[]) {
 }
 
 export interface TabItem {
-  label: string;
+  label: React.ReactNode;
   component: React.ReactElement;
   className?: string;
   href?: string;

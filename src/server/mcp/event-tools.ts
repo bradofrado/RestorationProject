@@ -2,7 +2,6 @@ import { z } from 'zod4';
 import {
   type EventSearch,
   getEventsById,
-  type LikelyDuplicate,
   listTopics,
   searchEvents,
 } from '~/server/dao/eventDAO';
@@ -11,10 +10,12 @@ import { type Db } from '~/server/db';
 import {
   createEvents,
   deleteEvents,
+  type FoundDuplicate,
   updateEvents,
 } from '~/server/services/events';
 import { isEventDate } from '~/utils/event-date';
 import { getChangeUrl } from '~/utils/types/history';
+import { SUGGESTIONS_URL } from '~/utils/types/suggestions';
 import { getSiteUrl } from './config';
 import { defineTool, type Tool } from './tool';
 
@@ -69,7 +70,7 @@ const suggest = z
   .boolean()
   .default(false)
   .describe(
-    'Send it for an admin to review instead of changing the site now. Only when the person asks for that.'
+    'Send it for an admin to review instead of changing the site now. Only when the person asks for that. What people who are not editors send is always reviewed first.'
   );
 
 /** Says what happened, so that Claude can tell the person */
@@ -84,8 +85,9 @@ const describeOutcome = (changeId: string | null, isSuggestion: boolean) => {
     ? {
         status: 'sent_for_review',
         message:
-          'The site has not changed. An admin has to approve this first.',
+          'The site has not changed. An admin has to approve this first. The person can follow it at the url.',
         changeId,
+        url: getSiteUrl(SUGGESTIONS_URL),
       }
     : {
         status: 'applied',
@@ -104,10 +106,10 @@ const finish = async (
   return describeOutcome(changeId, isSuggestion);
 };
 
-const describeDuplicates = (duplicates: LikelyDuplicate[][]) => ({
+const describeDuplicates = (duplicates: FoundDuplicate[][]) => ({
   status: 'nothing_added',
   message:
-    'Some of these events may already be there. Update the existing event, or send the same call again with notDuplicatesOf listing the ids of those that are different events.',
+    'Some of these events may already be there. Update the existing event, or send the same call again with notDuplicatesOf listing the ids of those that are different events. One without a text was suggested by someone else and waits for review, so only the person can say whether to send this one too.',
   likelyDuplicates: duplicates.flatMap((list, i) =>
     list.length
       ? {
@@ -255,9 +257,11 @@ const addEventsTool = defineTool({
     });
     if (answer.duplicates) return describeDuplicates(answer.duplicates);
     return {
-      ...(await finish(db, answer.changeId, suggest)),
+      ...(await finish(db, answer.changeId, answer.isSuggestion)),
       // A suggested event has no id until it is approved
-      ...(!suggest && { eventIds: answer.events.map(({ id }) => id) }),
+      ...(!answer.isSuggestion && {
+        eventIds: answer.events.map(({ id }) => id),
+      }),
     };
   },
 });
@@ -319,7 +323,11 @@ const updateEventsTool = defineTool({
     suggest,
   }),
   run: async ({ events, reason, suggest }, { db, actor }) => {
-    const { events: changed, changeId } = await updateEvents({
+    const {
+      events: changed,
+      changeId,
+      isSuggestion,
+    } = await updateEvents({
       db,
       actor,
       events,
@@ -327,8 +335,8 @@ const updateEventsTool = defineTool({
       isSuggestion: suggest,
     });
     return {
-      ...(await finish(db, changeId, suggest)),
-      ...(!suggest && {
+      ...(await finish(db, changeId, isSuggestion)),
+      ...(!isSuggestion && {
         events: changed.map(({ id, version }) => ({ id, version })),
       }),
     };
@@ -356,14 +364,14 @@ const deleteEventsTool = defineTool({
     suggest,
   }),
   run: async ({ ids, reason, suggest }, { db, actor }) => {
-    const { changeId } = await deleteEvents({
+    const { changeId, isSuggestion } = await deleteEvents({
       db,
       actor,
       ids,
       reason,
       isSuggestion: suggest,
     });
-    return await finish(db, changeId, suggest);
+    return await finish(db, changeId, isSuggestion);
   },
 });
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, vi } from 'vitest';
 import { prisma } from '~/server/db';
-import { seedUsers } from '../fixtures/users';
+import { getClerkId, ROLES, seedUsers } from '../fixtures/users';
 import { clearTables } from './database';
 import { fakeClerk } from './fake-clerk';
 import { revalidated } from './revalidated';
@@ -24,6 +24,10 @@ vi.mock('next/cache', async () => {
 beforeEach(async () => {
   await clearTables(prisma);
   fakeClerk.reset();
+  // Without an email, so that tests can still use those of the accounts
+  ROLES.forEach((role) =>
+    fakeClerk.addUser({ id: getClerkId(role), emails: [] })
+  );
   await seedUsers();
   revalidated.clear();
 });

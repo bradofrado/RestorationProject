@@ -411,7 +411,7 @@ test('suggestions change nothing, and hold what they would store', async () => {
   expect(revalidated.size).toBe(0);
   for (const answer of answers) {
     expect(answer.status).toBe('sent_for_review');
-    expect(answer).not.toHaveProperty('url');
+    expect(answer.url).toBe('https://witnesses.test/suggestions');
     expect(answer).not.toHaveProperty('eventIds');
   }
   expect(await readChanges()).toMatchObject([

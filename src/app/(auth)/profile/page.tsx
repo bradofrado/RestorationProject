@@ -6,6 +6,7 @@ import { Hyperlink } from '~/utils/components/base/hyperlink';
 import Panel from '~/utils/components/base/panel';
 import { ProfileIcon } from '~/utils/components/icons/icons';
 import { requireAuth } from '~/utils/components/page/protected-routes-hoc';
+import { SUGGEST_URL, SUGGESTIONS_URL } from '~/utils/types/suggestions';
 import { isNotRole } from '~/utils/utils';
 
 export const metadata: Metadata = { title: 'Profile' };
@@ -26,6 +27,12 @@ const Profile_page = requireAuth(({ viewer }) => {
                 Edit Pages
               </Button>
             )}
+            <Button as={Hyperlink} href={SUGGEST_URL} mode="secondary">
+              Suggest an event
+            </Button>
+            <Button as={Hyperlink} href={SUGGESTIONS_URL} mode="secondary">
+              My suggestions
+            </Button>
             <LogoutButton />
           </div>
         </Panel>

@@ -3,11 +3,13 @@ import { GET as getMetadata } from '~/app/.well-known/oauth-protected-resource/m
 import { OPTIONS } from '~/app/mcp/route';
 import { prisma } from '~/server/db';
 import { readChanges, readStoredValues } from '../fixtures/changes';
-import { seedEvent, seedTopic } from '../fixtures/events';
-import { createUser, getClerkId } from '../fixtures/users';
+import { type UserRole } from '~/utils/types/auth';
+import { readEvent, seedEvent, seedTopic } from '../fixtures/events';
+import { createUser, getClerkId, ROLES } from '../fixtures/users';
 import { TEST_ENV } from '../support/env';
 import { fakeClerk } from '../support/fake-clerk';
 import { askMcp, callTool, claudeFor, sendMcp } from '../support/mcp';
+import { revalidated } from '../support/revalidated';
 import { createToken, foreignKeys } from '../support/tokens';
 
 afterEach(() => vi.unstubAllEnvs());
@@ -27,7 +29,9 @@ const TOOLS = [
 ];
 
 /** Input that every tool accepts, for an event and topic that exist */
-const createInputs = async (): Promise<Record<string, object>> => {
+const createInputs = async (
+  role: UserRole = 'admin'
+): Promise<Record<string, object>> => {
   const topic = await seedTopic();
   const event = await seedEvent({ topicIds: [topic.id] });
   const suggestion = await prisma.change.create({
@@ -36,14 +40,18 @@ const createInputs = async (): Promise<Record<string, object>> => {
       via: 'MCP',
       action: 'event.create',
       summary: 'added the event “A”',
-      authorId: 'test-admin',
-      authorName: 'Test admin',
+      authorId: `test-${role}`,
+      authorName: `Test ${role}`,
     },
   });
-  const applied = await claudeFor('admin').ask('update_events', {
+  // People who are not editors have nothing of their own to undo
+  const editor = role === 'user' ? 'admin' : role;
+  const applied = await claudeFor(editor).ask('update_events', {
     events: [{ id: event.id, version: 0, subcategory: 'Plates' }],
     reason: 'To have something to undo',
   });
+  // The undo below comes first, for those who may do it
+  const version = role === 'user' ? 1 : 2;
   return {
     search_events: {},
     get_events: { ids: [event.id] },
@@ -65,7 +73,7 @@ const createInputs = async (): Promise<Record<string, object>> => {
     withdraw_suggestion: { changeId: suggestion.id },
     undo_change: { changeId: applied.changeId, confirm: true },
     update_events: {
-      events: [{ id: event.id, version: 2, subcategory: 'Hill' }],
+      events: [{ id: event.id, version, subcategory: 'Hill' }],
       reason: 'More exact',
     },
     delete_events: { ids: [event.id], reason: 'Not needed' },
@@ -143,25 +151,52 @@ test('Claude gets the guide when it connects', async () => {
 });
 
 describe('each role', () => {
-  test('an admin can use every tool', async () => {
-    const inputs = await createInputs();
-    expect(Object.keys(inputs).sort()).toEqual([...TOOLS].sort());
-    for (const [name, input] of Object.entries(inputs)) {
-      expect(await claudeFor('admin').call(name, input), name).toHaveProperty(
-        'answer'
+  test.each(['edit', 'admin'] as const)(
+    '%s can use every tool',
+    async (role) => {
+      const inputs = await createInputs(role);
+      expect(Object.keys(inputs).sort()).toEqual([...TOOLS].sort());
+      for (const [name, input] of Object.entries(inputs)) {
+        expect(await claudeFor(role).call(name, input), name).toHaveProperty(
+          'answer'
+        );
+      }
+    }
+  );
+
+  test('a user can use every tool but undo, and changes no event', async () => {
+    const inputs = await createInputs('user');
+    const before = await readStoredValues();
+    revalidated.clear();
+    const { undo_change: undo, ...others } = inputs;
+    const { call, refusal } = claudeFor('user');
+    for (const [name, input] of Object.entries(others)) {
+      expect(await call(name, input), name).toHaveProperty('answer');
+    }
+    const changes = await readChanges();
+    for (const confirm of [true, false]) {
+      expect(await refusal('undo_change', { ...undo, confirm })).toBe(
+        'Only editors and admins can do this'
       );
     }
+    expect(await readChanges()).toEqual(changes);
+    expect(await readStoredValues()).toEqual(before);
+    expect(revalidated.size).toBe(0);
   });
 
-  test.each(['user', 'edit'] as const)(
-    'the role %s is refused by every tool, and nothing is written',
+  test.each(ROLES)(
+    'a ban of the role %s works on the next call',
     async (role) => {
-      const inputs = await createInputs();
+      // Clerk's tokens stay valid for a day, so the site has to ask about a ban
+      const inputs = await createInputs(role);
+      const token = createToken(getClerkId(role));
+      expect(await callTool(token, 'list_topics', {})).toHaveProperty('answer');
+      fakeClerk.ban(getClerkId(role));
       const before = [await readStoredValues(), await readChanges()];
       for (const [name, input] of Object.entries(inputs)) {
-        expect(await claudeFor(role).refusal(name, input), name).toBe(
-          'Only admins can use this for now. Nothing was read or changed'
-        );
+        expect(await callTool(token, name, input), name).toEqual({
+          refusal: 'This account was blocked. Contact the site owner.',
+        });
       }
       expect([await readStoredValues(), await readChanges()]).toEqual(before);
     }
@@ -170,12 +205,21 @@ describe('each role', () => {
   test('lowering a role works on the next call', async () => {
     // The token stays the same, as it does in Claude
     const token = createToken(admin);
-    expect(await callTool(token, 'list_topics', {})).toHaveProperty('answer');
+    const { id } = await seedEvent();
+    const change = (version: number) =>
+      callTool(token, 'update_events', {
+        events: [{ id, version, subcategory: `Hill ${version}` }],
+        reason: 'More exact',
+      });
+    expect(await change(0)).toMatchObject({ answer: { status: 'applied' } });
     await prisma.user.update({
       where: { id: 'test-admin' },
-      data: { role: 'edit' },
+      data: { role: 'user' },
     });
-    expect(await callTool(token, 'list_topics', {})).toHaveProperty('refusal');
+    expect(await change(1)).toMatchObject({
+      answer: { status: 'sent_for_review' },
+    });
+    expect((await readEvent(id)).subcategory).toBe('Hill 0');
   });
 });
 
@@ -239,7 +283,7 @@ describe('someone who never signed in on the website', () => {
 
   test('gets an account, with the role user', async () => {
     const token = connect([{ address: 'new@example.com', isVerified: true }]);
-    expect(await callTool(token, 'list_topics', {})).toHaveProperty('refusal');
+    expect(await callTool(token, 'list_topics', {})).toHaveProperty('answer');
     expect(
       await prisma.user.findUnique({ where: { email: 'new@example.com' } })
     ).toMatchObject({ role: 'user', name: 'New person' });

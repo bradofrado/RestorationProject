@@ -5,6 +5,7 @@ import { describeEntity, getNames } from '../change-rows';
 import { type Db } from '../db';
 import { ServiceError } from '../services/error';
 import { findChange, getUndoState } from '../services/undo';
+import { isSentBy } from './suggestionDAO';
 
 const PAGE_SIZE = 30;
 
@@ -35,7 +36,8 @@ export const getChanges = async ({
   };
   const changes = await db.change.findMany({
     where,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    // A suggestion belongs to the day that it was approved
+    orderBy: [{ appliedAt: 'desc' }, { id: 'desc' }],
     take: PAGE_SIZE + 1,
     ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     select: {
@@ -46,13 +48,17 @@ export const getChanges = async ({
       via: true,
       clientName: true,
       createdAt: true,
+      appliedAt: true,
+      reviewer: { select: { name: true } },
       undoneBy: { select: { id: true } },
     },
   });
   const shown = changes.slice(0, PAGE_SIZE);
   return {
-    changes: shown.map(({ undoneBy, ...change }) => ({
+    changes: shown.map(({ undoneBy, reviewer, appliedAt, ...change }) => ({
       ...change,
+      createdAt: appliedAt ?? change.createdAt,
+      approvedBy: reviewer?.name,
       isUndone: undoneBy !== null,
     })),
     nextCursor:
@@ -137,13 +143,7 @@ export const getTimelineChanges = async ({
 }) => {
   const changes = await db.change.findMany({
     where: {
-      ...(isOwnSuggestions
-        ? {
-            authorId: viewerId,
-            // An approved suggestion is applied, and has a reviewer
-            OR: [{ status: { not: 'APPLIED' } }, { reviewerId: { not: null } }],
-          }
-        : { status: 'APPLIED' }),
+      ...(isOwnSuggestions ? isSentBy(viewerId) : { status: 'APPLIED' }),
       entries: {
         some:
           eventId === undefined
@@ -151,7 +151,10 @@ export const getTimelineChanges = async ({
             : { entityType: 'event', entityId: String(eventId) },
       },
     },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [
+      isOwnSuggestions ? { createdAt: 'desc' } : { appliedAt: 'desc' },
+      { id: 'desc' },
+    ],
     take: limit + 1,
     ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     select: {
@@ -165,6 +168,7 @@ export const getTimelineChanges = async ({
       via: true,
       clientName: true,
       createdAt: true,
+      appliedAt: true,
       undoneBy: { select: { id: true } },
       entries: {
         where: { entityType: 'event', entityId: { not: null } },

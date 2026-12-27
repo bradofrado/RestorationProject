@@ -7,6 +7,8 @@ export interface ClerkAccount {
   id: string;
   externalId: string | null;
   fullName: string | null;
+  /** Clerk also ends the sessions of someone who is banned */
+  banned: boolean;
   primaryEmailAddressId: string | null;
   emailAddresses: {
     id: string;
@@ -25,6 +27,7 @@ export const REFUSALS = {
     'This email belongs to an editor or admin account. Contact the site owner to connect it to your sign-in.',
   linked:
     'This email belongs to an account with another sign-in. Contact the site owner to connect it.',
+  banned: 'This account was blocked. Contact the site owner.',
   unverified:
     'Your email is not verified. Verify it, or contact the site owner.',
 };
