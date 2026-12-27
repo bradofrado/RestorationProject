@@ -317,7 +317,7 @@ A suggestion is a `Change` with the status `PENDING`. The events do not change u
 
 Show submitted text as plain text, and links with their full address. Suggestions come from strangers.
 
-Then remove the admin limit from `/mcp`. Add a **Contribute with Claude** page with the address to paste and the steps. Claude's free plan currently allows one custom connector.
+Then remove the admin limit from `/mcp`. The page that explains how to connect Claude or ChatGPT is separate work with its own Linear ticket, which follows this release.
 
 ## 8. Release 6: essay invites and essay tools
 
