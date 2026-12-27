@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** A year takes over once its heading is this close to the top, in pixels */
 const HEADING_OFFSET = 40;
+/** Leaves room for the heading of the year, which stays at the top */
+const EVENT_OFFSET = 80;
 const URL_DELAY = 150;
 
 interface ActiveYearOptions<T> {
@@ -10,16 +12,20 @@ interface ActiveYearOptions<T> {
   /** The year in the URL, if there is one */
   yearParam: T | undefined;
   topicId: number | undefined;
+  /** The event to open instead of the start of the year */
+  eventId: number | undefined;
 }
 
 /**
  * Follows the year at the top of a scrolling container. Each year in it needs a
- * `data-year` attribute, and they must be in order.
+ * `data-year` attribute, and they must be in order. An event in it needs a
+ * `data-event` attribute to be opened.
  */
 export const useActiveYear = <T extends string | number>({
   target,
   yearParam,
   topicId,
+  eventId,
 }: ActiveYearOptions<T>) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [activeYear, setActiveYear] = useState(String(target));
@@ -48,6 +54,25 @@ export const useActiveYear = <T extends string | number>({
     [activate]
   );
 
+  const scrollToEvent = useCallback(
+    (id: number) => {
+      const container = containerRef.current;
+      const event = container?.querySelector(`[data-event="${id}"]`);
+      const year = event?.closest<HTMLElement>('[data-year]')?.dataset.year;
+      if (!container || !event || !year) return;
+
+      clearTimeout(urlTimer.current);
+      container.scrollTop +=
+        event.getBoundingClientRect().top -
+        container.getBoundingClientRect().top -
+        EVENT_OFFSET;
+      activate(year);
+      // On phones the events are below the topics, out of view
+      container.scrollIntoView({ block: 'nearest' });
+    },
+    [activate]
+  );
+
   const onScroll = useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -72,6 +97,8 @@ export const useActiveYear = <T extends string | number>({
       if (url.searchParams.get('year') === year) return;
       writtenYears.current.push(year);
       url.searchParams.set('year', year);
+      // The reader has moved on from the event that a link opened
+      url.searchParams.delete('event');
       window.history.replaceState(null, '', url);
     }, URL_DELAY);
   }, [activate]);
@@ -81,13 +108,17 @@ export const useActiveYear = <T extends string | number>({
   // Links, topics and the back button move the reader. A year that came from
   // scrolling must not, because the reader may already be further along.
   useEffect(() => {
+    if (eventId !== undefined) {
+      scrollToEvent(eventId);
+      return;
+    }
     const index = writtenYears.current.indexOf(String(yearParam));
     if (index >= 0) {
       writtenYears.current.splice(0, index + 1);
     } else {
       scrollToYear(target);
     }
-  }, [topicId, yearParam, target, scrollToYear]);
+  }, [topicId, yearParam, eventId, target, scrollToYear, scrollToEvent]);
 
   return { containerRef, activeYear, scrollToYear, onScroll };
 };

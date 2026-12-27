@@ -104,6 +104,9 @@ beforeEach(() => {
         this.dataset.year && parent
           ? Array.from(parent.children).indexOf(this) * YEAR_HEIGHT -
             parent.scrollTop
+          : this.dataset.event && parent
+          ? parent.getBoundingClientRect().top +
+            Array.from(parent.children).indexOf(this) * 100
           : 0;
       return { top } as DOMRect;
     });
@@ -209,7 +212,62 @@ describe('<TimelineView/>', () => {
     ).toHaveAttribute('href', '/essays/plates');
   });
 
+  describe('a link to an event', () => {
+    const [, , , , announcement, interview] = getEvents(categories);
+    const linked = () =>
+      screen
+        .getAllByTestId('timeline-event')
+        .filter((event) => event.getAttribute('aria-current') === 'true')
+        .map((event) => event.querySelector('.font-serif')?.textContent);
+
+    it('opens the timeline at the event, and highlights it', () => {
+      renderTimeline(`/timeline?event=${interview?.id ?? ''}`);
+      expect(linked()).toEqual(['Interview']);
+      expect(highlighted()).toEqual(['1852 to 1883, 2 events']);
+      expect(events().scrollTop).toBeGreaterThan(3 * YEAR_HEIGHT);
+    });
+
+    it('shows the event when the topic in the URL does not have it', () => {
+      renderTimeline(`/timeline?topic=1&event=${announcement?.id ?? ''}`);
+      expect(getTexts()).toEqual(allTexts);
+      expect(linked()).toEqual(['Announcement']);
+    });
+
+    it('is left behind by picking a year or a topic', async () => {
+      const user = renderTimeline(`/timeline?event=${plates.id}`);
+      await user.click(button('1836, 1 event'));
+      expect(window.location.search).toBe('?year=1836');
+      expect(linked()).toEqual([]);
+      expect(events().scrollTop).toBe(3 * YEAR_HEIGHT);
+
+      await goBack();
+      expect(linked()).toEqual(['Joseph obtains the plates']);
+      await user.click(button(/Zion/));
+      expect(window.location.search).toBe('?year=1827&topic=2');
+      expect(linked()).toEqual([]);
+    });
+
+    it('is left behind by scrolling, which does not move the reader', async () => {
+      renderTimeline(`/timeline?event=${plates.id}`);
+      scrollTo(2 * YEAR_HEIGHT + 30);
+      await waitFor(() => expect(window.location.search).toBe('?year=1831'));
+      expect(events().scrollTop).toBe(2 * YEAR_HEIGHT + 30);
+    });
+
+    it('can be copied', async () => {
+      const user = renderTimeline();
+      await user.click(button('Copy link to the event of September 22, 1827'));
+      expect(await navigator.clipboard.readText()).toBe(
+        `http://localhost/timeline?event=${plates.id}`
+      );
+      expect(
+        button('Copied to the event of September 22, 1827')
+      ).toBeInTheDocument();
+    });
+  });
+
   it.each([
+    '?event=999999',
     '?condensed=true&filteredCategories=[1,2]&selectedIndex=4',
     '?year=1700&topic=99',
     '?year=nonsense',
