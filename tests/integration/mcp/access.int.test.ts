@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { GET as getMetadata } from '~/app/.well-known/oauth-protected-resource/mcp/route';
 import { OPTIONS } from '~/app/mcp/route';
@@ -172,18 +173,26 @@ describe('tools/list', () => {
   });
 });
 
-test('Claude gets the guide when it connects', async () => {
-  const { instructions } = await askMcp<{ instructions: string }>(
-    createToken(admin),
-    'initialize',
-    {
-      protocolVersion: '2025-06-18',
-      capabilities: {},
-      clientInfo: { name: 'test', version: '1' },
-    }
-  );
+test('Claude gets the guide and the icons when it connects', async () => {
+  const { instructions, serverInfo } = await askMcp<{
+    instructions: string;
+    serverInfo: { name: string; icons: { src: string }[] };
+  }>(createToken(admin), 'initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'test', version: '1' },
+  });
   expect(instructions).toContain('Never write a link or a quote from memory');
   expect(instructions).toContain('Call send_feedback, once for each issue');
+  expect(serverInfo.name).toBe('witnesses-of-the-restoration');
+  const paths = serverInfo.icons.map(({ src }) => {
+    const { origin, pathname } = new URL(src);
+    expect(origin).toBe(new URL(TEST_ENV.MCP_RESOURCE_URL).origin);
+    return pathname;
+  });
+  expect(paths).toEqual(['/apple-icon.png', '/icon.svg']);
+  // Next.js serves these files at the same path
+  for (const path of paths) expect(existsSync(`src/app${path}`)).toBe(true);
 });
 
 describe('each role', () => {
