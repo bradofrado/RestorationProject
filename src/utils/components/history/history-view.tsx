@@ -117,6 +117,9 @@ const ChangeItem = ({
             {change.reason && (
               <p className="mb-2 text-sm">Reason: {change.reason}</p>
             )}
+            {change.approvedBy && (
+              <p className="mb-2 text-sm">Approved by {change.approvedBy}</p>
+            )}
             <ChangeDetails id={change.id} />
           </div>
         )}

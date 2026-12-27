@@ -5,10 +5,12 @@ import { EssayPicker } from '~/utils/components/essay-editor/essay-picker';
 import { EditTimelineItems } from '~/utils/components/edit/edit-timeline-items';
 import { HistoryView } from '~/utils/components/history/history-view';
 import { PeopleView } from '~/utils/components/people/people-view';
+import { ReviewLabel } from '~/utils/components/suggestions/review-label';
+import { ReviewView } from '~/utils/components/suggestions/review-view';
 import { type User } from '~/utils/types/auth';
 import { type HistoryFilter } from '~/utils/types/history';
 
-const TABS = ['page', 'timeline', 'history', 'people'] as const;
+const TABS = ['page', 'timeline', 'history', 'review', 'people'] as const;
 
 interface EditTabsProps {
   tab: (typeof TABS)[number];
@@ -36,11 +38,18 @@ export const EditTabs: FC<EditTabsProps> = ({ tab, viewer, filter }) => {
     },
   ];
   if (viewer.role === 'admin') {
-    tabItems.push({
-      label: 'People',
-      component: <PeopleView viewerId={viewer.id} />,
-      href: '/edit/people',
-    });
+    tabItems.push(
+      {
+        label: <ReviewLabel />,
+        component: <ReviewView />,
+        href: '/edit/review',
+      },
+      {
+        label: 'People',
+        component: <PeopleView viewerId={viewer.id} />,
+        href: '/edit/people',
+      }
+    );
   }
   return (
     <div className="mx-auto mb-10 w-full max-w-4xl px-4 pt-6 sm:px-24">
