@@ -2,8 +2,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { GET as getMetadata } from '~/app/.well-known/oauth-protected-resource/mcp/route';
 import { OPTIONS } from '~/app/mcp/route';
 import { prisma } from '~/server/db';
-import { readChanges, readStoredValues } from '../fixtures/changes';
 import { type UserRole } from '~/utils/types/auth';
+import { readChanges, readStoredValues } from '../fixtures/changes';
+import { seedEssay } from '../fixtures/essays';
 import { readEvent, seedEvent, seedTopic } from '../fixtures/events';
 import { createUser, getClerkId, ROLES } from '../fixtures/users';
 import { TEST_ENV } from '../support/env';
@@ -26,6 +27,10 @@ const TOOLS = [
   'list_changes',
   'withdraw_suggestion',
   'undo_change',
+  'list_essays',
+  'get_essay',
+  'create_essay',
+  'edit_essay',
 ];
 
 /** Input that every tool accepts, for an event and topic that exist */
@@ -34,6 +39,7 @@ const createInputs = async (
 ): Promise<Record<string, object>> => {
   const topic = await seedTopic();
   const event = await seedEvent({ topicIds: [topic.id] });
+  const essay = await seedEssay();
   const suggestion = await prisma.change.create({
     data: {
       status: 'PENDING',
@@ -77,6 +83,20 @@ const createInputs = async (
       reason: 'More exact',
     },
     delete_events: { ids: [event.id], reason: 'Not needed' },
+    list_essays: {},
+    get_essay: { essayId: essay.id },
+    create_essay: {
+      title: 'New',
+      description: '',
+      address: 'new',
+      reason: 'It was missing',
+    },
+    edit_essay: {
+      essayId: essay.id,
+      revision: 0,
+      changes: [{ op: 'delete', id: 'a' }],
+      reason: 'Not needed',
+    },
   };
 };
 
@@ -91,24 +111,29 @@ describe('tools/list', () => {
     description?: string;
     properties?: Record<string, JsonSchema>;
     items?: JsonSchema;
+    anyOf?: JsonSchema[];
+    oneOf?: JsonSchema[];
   }
   const list = async () =>
     (await askMcp<{ tools: ListedTool[] }>(createToken(admin), 'tools/list'))
       .tools;
 
-  test('has the nine tools, with hints', async () => {
+  test('has every tool, with hints', async () => {
     const tools = await list();
     expect(tools.map(({ name }) => name).sort()).toEqual([...TOOLS].sort());
     const withHint = (hint: 'readOnlyHint' | 'destructiveHint') =>
       tools.filter((x) => x.annotations[hint]).map(({ name }) => name);
     expect(withHint('readOnlyHint').sort()).toEqual([
+      'get_essay',
       'get_events',
       'list_changes',
+      'list_essays',
       'list_topics',
       'search_events',
     ]);
     expect(withHint('destructiveHint').sort()).toEqual([
       'delete_events',
+      'edit_essay',
       'undo_change',
       'update_events',
       'withdraw_suggestion',
@@ -122,6 +147,9 @@ describe('tools/list', () => {
         ...findUndescribed(field, `${path}.${name}`),
       ]),
       ...(schema.items ? findUndescribed(schema.items, `${path}[]`) : []),
+      ...[...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].flatMap((option) =>
+        findUndescribed(option, path)
+      ),
     ];
     const tools = await list();
     expect(
@@ -164,11 +192,15 @@ describe('each role', () => {
     }
   );
 
-  test('a user can use every tool but undo, and changes no event', async () => {
+  test('a user can use every tool for events but undo, and changes no event', async () => {
     const inputs = await createInputs('user');
     const before = await readStoredValues();
     revalidated.clear();
     const { undo_change: undo, ...others } = inputs;
+    // These depend on the essay, and are tested in essays.int.test.ts
+    for (const name of ['get_essay', 'create_essay', 'edit_essay']) {
+      delete others[name];
+    }
     const { call, refusal } = claudeFor('user');
     for (const [name, input] of Object.entries(others)) {
       expect(await call(name, input), name).toHaveProperty('answer');

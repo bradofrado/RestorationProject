@@ -2,6 +2,7 @@ import { clerkInstrumentHandler } from '@clerk/mcp-tools/next';
 import { createMcpHandler } from 'mcp-handler';
 import { CHANGE_TOOLS } from './change-tools';
 import { getAuthOptions } from './config';
+import { ESSAY_TOOLS } from './essay-tools';
 import { EVENT_TOOLS } from './event-tools';
 import { GUIDE } from './guide';
 
@@ -13,7 +14,7 @@ export const createHandler = (resourceUrl: string) =>
   clerkInstrumentHandler(
     createMcpHandler(
       (server) =>
-        [...EVENT_TOOLS, ...CHANGE_TOOLS].forEach((register) =>
+        [...EVENT_TOOLS, ...ESSAY_TOOLS, ...CHANGE_TOOLS].forEach((register) =>
           register(server)
         ),
       {

@@ -102,7 +102,7 @@ export const defineTool =
         return createError(
           isReadOnly
             ? 'Something went wrong on the site. Try again later'
-            : 'Something went wrong on the site. Check list_changes before you try again, because the change may have been saved'
+            : 'Something went wrong on the site. Look at what is there now before you try again, because the change may have been saved'
         );
       }
     };
