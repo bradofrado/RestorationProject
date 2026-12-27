@@ -8,6 +8,7 @@ import { useParseSettings } from '../utils/parse-settings';
 import { type FC } from 'react';
 import { selectItems } from '~/utils/timeline-items';
 import { getBlockStyle } from '../utils/block-style';
+import { ListSkeleton } from '../../base/skeleton';
 import { Placeholder } from '../utils/placeholder';
 import {
   DisplayList,
@@ -49,7 +50,8 @@ export const ListBlock: FC<DataComponent> = ({ data }) => {
     );
   }
 
-  if (query.isLoading || query.isError) {
+  if (query.isLoading) return <ListSkeleton rows={3} lines={1} />;
+  if (query.isError) {
     return <></>;
   }
 

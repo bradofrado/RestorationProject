@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api, type RouterOutputs } from '~/utils/api';
 import { type UserRole } from '~/utils/types/auth';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { SelectDropdown } from '../base/select-dropdown';
 import { describeEditError } from '../edit/describe-edit-error';
 
@@ -51,7 +52,7 @@ export const PeopleView = ({ viewerId }: { viewerId: string }) => {
       {query.error ? (
         <p role="alert">Could not load the people. Reload to try again.</p>
       ) : !query.data ? (
-        <p>Loading…</p>
+        <ListSkeleton />
       ) : query.data.people.length === 0 ? (
         <p>Nobody matches this search.</p>
       ) : (

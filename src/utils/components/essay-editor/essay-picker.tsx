@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api } from '~/utils/api';
 import { ESSAY_ROLE_NAMES } from '~/utils/essay-access';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { DetailsForm } from './details-form';
 
 const getEditUrl = (id: string) => `/edit/essays?id=${id}`;
@@ -17,7 +18,14 @@ export const EssayPicker = ({ canCreate }: { canCreate: boolean }) => {
   const [isAdding, setIsAdding] = useState(false);
 
   if (error) return <p role="alert">Could not load the essays.</p>;
-  if (!pages) return <p>Loading…</p>;
+  if (!pages) {
+    return (
+      <>
+        <h1 className="font-serif text-3xl">Essays</h1>
+        <ListSkeleton className="mt-3" lines={1} />
+      </>
+    );
+  }
 
   return (
     <>

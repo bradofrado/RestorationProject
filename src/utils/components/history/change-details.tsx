@@ -5,6 +5,7 @@ import { getAuthorName } from '~/utils/change-author';
 import { compareText, type TextPart } from '~/utils/compare-text';
 import { getHistoryUrl } from '~/utils/types/history';
 import Button from '../base/buttons/button';
+import { ListSkeleton } from '../base/skeleton';
 import { describeError, getErrorCode } from '../essay-editor/describe-error';
 
 type Details = RouterOutputs['history']['getChange'];
@@ -26,7 +27,7 @@ export const ChangeDetails = ({ id }: { id: string }) => {
   const undo = api.history.undoChange.useMutation();
 
   if (error) return <p role="alert">Could not load this change.</p>;
-  if (!change) return <p>Loading…</p>;
+  if (!change) return <ListSkeleton rows={1} lines={3} />;
 
   return (
     <>

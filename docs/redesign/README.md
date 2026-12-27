@@ -87,6 +87,8 @@ Use `font-variant-numeric: tabular-nums` for counts. Corners are square, and the
 
 `src/app/page.tsx` is outside the `(layout)` group, so the home page gets no header today. Give it the dark version.
 
+**Loading.** Show the shapes in `src/utils/components/base/skeleton.tsx` where the content will be, not the word "Loading".
+
 **Footer.** Ink band with the site name and "A timeline and essays built from primary accounts, for individual study."
 
 **Root layout.** Add `lang="en"` to `<html>`, and give each page its own `<title>`.
@@ -134,6 +136,7 @@ Compute every number on the server from the database. The numbers in the mockups
 - **Events.** Every year with events, in one scrolling container. This replaces the Earlier and Later buttons in the mockup. Each year's heading sticks to the top while its events scroll by, and the chart highlights that year. Picking a bar scrolls to its year. Each event shows its date, topics, text, and every source with its note.
 - **State in the URL.** `?year=1827&topic=12`, with `year=later` for the last bar. The repo's `useQueryState` hook does this. The default is 1827 and all topics. When `topic` is present without `year`, open the first year that has an event for it. Scrolling updates `year` without adding to the browser history.
 - **Link to an event.** `?event=91` opens the timeline at that event and highlights it. Each event has a "Copy link" button for this. Picking a year or topic, or scrolling to another year, removes `event` from the URL.
+- **Loading.** The topics, the year counts and the 10 events where the page opens are sent first (`src/server/dao/timelineDAO.ts`). The other events are streamed. `getOpening` decides where the page opens, on the server and in the browser. Events before that place arrive hidden and are scrolled past in one go, so that nothing moves.
 - **Years without events.** They have no section, and their bars cannot be picked. Choosing a topic keeps the year, or opens the next year that has events for that topic.
 - **Link to the essay.** Today a timeline item links to its topic's essay. Keep that: when the chosen topic has a published page, show "Read the essay: {title}" above the events. This is not in the mockup.
 - Ignore the old `condensed`, `filteredCategories` and `selectedIndex` parameters so existing links still open.
@@ -146,7 +149,7 @@ An ink band with the title, then the same rows as on the home page with the full
 
 - **Band.** `page.title` and `page.description`. Every published essay starts with a level 1 header that names the essay again, so do not render that block. If the paragraph after it is the same as the description, leave that out too, as in the Book of Mormon essay.
 - **In this essay.** Links to the level 1 and 2 headers in the body, plus Footnotes. Left column on wide screens, above the text on phones. Give headers stable, unique ids. Leave the list out when there are fewer than two entries.
-- **Body.** One column, at most 780px wide. Only headers use the serif font. A level 1 header left in the body is an `h2` that looks larger than a level 2 (the Book of Abraham essay has one).
+- **Body.** One column, at most 780px wide, with 12px between blocks. Only headers use the serif font. A level 1 header left in the body is an `h2` that looks larger than a level 2 (the Book of Abraham essay has one).
 - **Timeline block.** `CondensedTimeline` becomes an `<ol>` with a 2px line in a 20px left column, and 13px dots centered on the date line. A filled red dot is an exact date. An open red dot is an estimate, and the word "About" says so in text. The line starts at the first dot and ends at the last one. Ignore the block's `dotColor`.
 - **Quotes.** `Quote` blocks and grouped `List` blocks become `tint` cards: the quote, then who said it. In a grouped list the subcategory is the heading above its cards. Cards sit side by side when each has at least 280px.
 - **Footnotes.** Each citation becomes a small red number that links to `#note-{n}`. The note shows the title as a link, the archive, and the stored note. Reuse one number when the same link and note is cited again.
