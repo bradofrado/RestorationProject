@@ -38,7 +38,7 @@ export const EssayLayout = ({
         <div className="flex-[1_1_190px] empty:hidden">
           {contents.length > 1 && <Contents contents={contents} />}
         </div>
-        <article className="flex min-w-0 max-w-[780px] flex-[999_1_min(620px,100%)] flex-col gap-6 text-base leading-[1.7]">
+        <article className="flex min-w-0 max-w-[780px] flex-[999_1_min(620px,100%)] flex-col gap-3 text-base leading-[1.7]">
           <CategoryProvider categories={categories}>
             <AnnotationLinkProvider footnotes={footnotes}>
               {children}

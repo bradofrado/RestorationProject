@@ -58,7 +58,7 @@ const Node = ({ node }: { node: EssayNode }) => {
       );
     case 'indented':
       return (
-        <div className="flex flex-col gap-6 pl-6">
+        <div className="flex flex-col gap-3 pl-6">
           <DocumentBlocks nodes={node.nodes} />
         </div>
       );
