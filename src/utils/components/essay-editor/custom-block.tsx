@@ -1,5 +1,5 @@
 import { createReactBlockSpec } from '@blocknote/react';
-import { CUSTOM_COMPONENT_OPTIONS } from '../blocks/custom/custom';
+import { CUSTOM_COMPONENT_OPTIONS } from '../blocks/custom/custom-names';
 import { type BlockSettingsProps, ControlDropdown } from './block-controls';
 import { BlockPreview } from './block-preview';
 

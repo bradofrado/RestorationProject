@@ -23,6 +23,7 @@
     "db:seed": "pg_dump $DATABASE_URL | psql -h localhost -U postgres -d app",
     "essays:copy": "tsx --tsconfig scripts/tsconfig.json scripts/copy-essays.ts",
     "essays:verify": "tsx --tsconfig scripts/tsconfig.json scripts/verify-essays.ts",
+    "essays:verify-text": "tsx --tsconfig scripts/tsconfig.json scripts/verify-essay-text.ts",
     "users:import": "tsx --tsconfig scripts/tsconfig.json scripts/import-users.ts",
     "test:integration": "vitest run --config vitest.integration.config.mts"
   },
