@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { countLabel, type PublicEvent } from '~/utils/events';
 import { type ChartYear, toChartYear } from '~/utils/timeline-opening';
+import { EventLayout, EventSource } from './event-layout';
 
 interface TimelineList {
   /** What scrolls */
@@ -170,50 +171,29 @@ const TimelineEvent = ({
   isHidden,
   onCopyLink,
 }: TimelineEventProps) => (
-  <article
+  <EventLayout
     data-testid="timeline-event"
     data-event={event.id}
     aria-current={isLinked || undefined}
-    className={`${
-      isHidden ? 'hidden' : 'flex'
-    } flex-wrap gap-x-10 gap-y-2 border-t border-rule py-[26px] ${
+    className={`${isHidden ? 'hidden' : 'flex'} ${
       isLinked ? 'bg-tint px-4' : ''
     }`}
-  >
-    <div className="flex flex-[1_1_170px] flex-col gap-1">
-      {/* The padding makes it easier to tap, without taking more room */}
+    date={
+      // The padding makes it easier to tap, without taking more room
       <button
         type="button"
         title="Copy link"
         onClick={() => onCopyLink(event.id)}
-        className="-my-2.5 self-start py-2.5 text-left font-semibold text-red underline-offset-4 hover:text-red-dark hover:underline"
+        className="-my-2.5 py-2.5 text-left underline-offset-4 hover:text-red-dark hover:underline"
       >
         {event.date}
         <span className="sr-only"> (copy link)</span>
       </button>
-      <p className="text-[15px] leading-tight text-grey">
-        {event.topics.map(({ name }) => name).join(', ')}
-      </p>
-    </div>
-    <div className="flex min-w-0 flex-[999_1_300px] flex-col gap-3.5">
-      <p className="max-w-[660px] whitespace-pre-line text-pretty font-serif text-[19px] leading-[1.6] [overflow-wrap:anywhere]">
-        {event.text}
-      </p>
-      <ul className="flex max-w-[620px] flex-col gap-2.5 text-[15px] leading-normal">
-        {event.sources.map(({ title, archive, note, link }, i) => (
-          <li key={i} className="[overflow-wrap:anywhere]">
-            <a
-              href={link}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-red underline underline-offset-[3px] hover:text-red-dark"
-            >
-              {title} · {archive}
-            </a>
-            {note && <span className="block text-grey">{note}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  </article>
+    }
+    topics={event.topics.map(({ name }) => name).join(', ')}
+    text={event.text}
+    sources={event.sources.map((source, i) => (
+      <EventSource key={i} {...source} />
+    ))}
+  />
 );

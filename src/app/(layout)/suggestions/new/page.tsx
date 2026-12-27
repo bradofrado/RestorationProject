@@ -5,7 +5,7 @@ import { SuggestForm } from '~/utils/components/suggestions/suggest-form';
 export const metadata: Metadata = { title: 'Suggest an event' };
 
 const SuggestPage: NextPage = requireAuth(() => (
-  <div className="mx-auto w-full max-w-3xl px-4 py-10">
+  <div className="mx-auto w-full max-w-6xl px-4 py-10">
     <SuggestForm />
   </div>
 ));
