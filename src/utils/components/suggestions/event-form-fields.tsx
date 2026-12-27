@@ -6,6 +6,7 @@ import { EMPTY_LINK, type EventValues } from './event-values';
 export const inputClass =
   'mt-1 block w-full rounded-md border border-gray-300 px-3 py-1.5 font-normal';
 const DATE_PATTERN = '\\d{4}(-\\d{2}){0,2}';
+export const REVIEWERS_ONLY = 'Only reviewers see it.';
 const DATE_HINT = 'Write a date such as 1830-04-06, 1830-04 or 1830';
 
 interface EventFormFieldsProps {
@@ -23,6 +24,7 @@ export const EventFormFields = ({
 }: EventFormFieldsProps) => {
   const topics = useGetCategories();
   const subcategoriesId = useId();
+  const hintId = useId();
   const change = (changed: Partial<EventValues>) =>
     onChange({ ...values, ...changed });
   const changeLink = (
@@ -61,6 +63,7 @@ export const EventFormFields = ({
           <input
             className={inputClass}
             placeholder="1830-04-06"
+            aria-describedby={`${hintId}-date`}
             pattern={DATE_PATTERN}
             title={DATE_HINT}
             value={values.date}
@@ -78,10 +81,11 @@ export const EventFormFields = ({
             onChange={(e) => change({ endDate: e.target.value })}
           />
         </label>
-        <p className="w-full font-normal text-grey">
+        <Hint id={`${hintId}-date`} className="w-full">
           Write 1830-04 or 1830 when the day is not known. Leave it empty when
-          not even the year is.
-        </p>
+          not even the year is. Events without a date do not appear on the
+          timeline.
+        </Hint>
       </div>
       <fieldset>
         <legend>Topics</legend>
@@ -110,21 +114,27 @@ export const EventFormFields = ({
           </div>
         )}
       </fieldset>
-      <label className="block">
-        Subcategory, if there is one that fits
-        <input
-          className={inputClass}
-          list={subcategoriesId}
-          maxLength={200}
-          value={values.subcategory}
-          onChange={(e) => change({ subcategory: e.target.value })}
-        />
-        <datalist id={subcategoriesId}>
-          {Array.from(subcategories, (name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      </label>
+      <div>
+        <label className="block">
+          Subcategory, if there is one that fits
+          <input
+            className={inputClass}
+            list={subcategoriesId}
+            aria-describedby={`${hintId}-subcategory`}
+            maxLength={200}
+            value={values.subcategory}
+            onChange={(e) => change({ subcategory: e.target.value })}
+          />
+          <datalist id={subcategoriesId}>
+            {Array.from(subcategories, (name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </label>
+        <Hint id={`${hintId}-subcategory`} className="mt-1">
+          Groups events under a heading in essays.
+        </Hint>
+      </div>
       {values.links.map(({ link, note, quote }, i) => (
         <fieldset
           key={i}
@@ -154,16 +164,22 @@ export const EventFormFields = ({
             />
           </label>
           {hasQuotes && (
-            <label className="block">
-              The passage that supports it, copied from the source
-              <textarea
-                rows={2}
-                maxLength={5000}
-                className={inputClass}
-                value={quote}
-                onChange={(e) => changeLink(i, { quote: e.target.value })}
-              />
-            </label>
+            <div>
+              <label className="block">
+                The passage that supports it, copied from the source
+                <textarea
+                  rows={2}
+                  maxLength={5000}
+                  aria-describedby={`${hintId}-quote-${i}`}
+                  className={inputClass}
+                  value={quote}
+                  onChange={(e) => changeLink(i, { quote: e.target.value })}
+                />
+              </label>
+              <Hint id={`${hintId}-quote-${i}`} className="mt-1">
+                {REVIEWERS_ONLY}
+              </Hint>
+            </div>
           )}
           {values.links.length > 1 && (
             <Button
@@ -188,3 +204,17 @@ export const EventFormFields = ({
     </div>
   );
 };
+
+interface HintProps {
+  /** For the `aria-describedby` of the input */
+  id: string;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/** Says what an input is for. Outside its label, which would become too long. */
+export const Hint = ({ id, className = '', children }: HintProps) => (
+  <p id={id} className={`text-sm font-normal text-grey ${className}`}>
+    {children}
+  </p>
+);
