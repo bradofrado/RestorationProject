@@ -17,6 +17,8 @@ const textSchema = z.object({
   }),
 });
 
+export type TextInline = z.infer<typeof textSchema>;
+
 const linkSchema = z.object({
   type: z.literal('link'),
   href: z.string(),

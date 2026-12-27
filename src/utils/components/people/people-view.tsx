@@ -22,6 +22,10 @@ export const PeopleView = ({ viewerId }: { viewerId: string }) => {
   return (
     <>
       <h1 className="font-serif text-3xl">People</h1>
+      <p className="mt-2 text-sm text-grey">
+        A role does not change which essays someone was added to. Change that at
+        the top of each essay.
+      </p>
       <form
         className="my-4 flex flex-wrap items-end gap-2 text-sm"
         onSubmit={(e) => {

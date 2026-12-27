@@ -53,6 +53,8 @@ class FakeClerk {
     ) {
       throw createError(422, 'That email address is taken.');
     }
+    // Such as someone from the setup, who now has an email
+    this.users = this.users.filter((user) => user.id !== id);
     const user: ClerkAccount = {
       id: id ?? `clerk-new-${this.users.length + 1}`,
       externalId: externalId ?? null,

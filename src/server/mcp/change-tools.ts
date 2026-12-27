@@ -154,7 +154,11 @@ const undoChangeTool = defineTool({
   run: async ({ changeId, reason, confirm }, { db, actor }) => {
     if (!confirm) {
       const { summary } = await findUndoableChange(db, actor, changeId);
-      const { undo, entries } = await getChange({ db, id: changeId });
+      const { undo, entries } = await getChange({
+        db,
+        viewer: actor,
+        id: changeId,
+      });
       return {
         status: 'preview',
         message: 'Nothing has changed.',

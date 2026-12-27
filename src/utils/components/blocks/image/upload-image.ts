@@ -10,5 +10,9 @@ export const uploadImage = async (file: File): Promise<ImageUploadResponse> => {
     method: 'POST',
     body: formData,
   });
+  if (!response.ok) {
+    // Our own refusals say what is wrong, and other errors are not for people
+    throw new Error(response.status < 500 ? await response.text() : '');
+  }
   return imageUploadResponseSchema.parse(await response.json());
 };

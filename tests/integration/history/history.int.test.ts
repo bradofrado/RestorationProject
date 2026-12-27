@@ -97,7 +97,13 @@ describe.each(NOT_EDITORS)('someone %s', (visitor) => {
     const before = await readEssays();
     const { history } = as(visitor);
 
-    const refused = { code: 'UNAUTHORIZED', message: 'UNAUTHORIZED' };
+    const refused = {
+      code: 'UNAUTHORIZED',
+      message:
+        visitor === 'user'
+          ? 'Only editors and people who can open an essay can see the history'
+          : 'UNAUTHORIZED',
+    };
     for (const request of [
       () => history.getChanges.query({}),
       () => history.getChanges.query({ type: 'essay', itemId: essay.id }),
@@ -113,13 +119,14 @@ describe.each(NOT_EDITORS)('someone %s', (visitor) => {
           side: 'before',
         })
       )
-    ).toEqual({
-      code: 'UNAUTHORIZED',
-      message:
-        visitor === 'user'
-          ? 'Only editors and admins can do this'
-          : 'UNAUTHORIZED',
-    });
+    ).toEqual(
+      visitor === 'user'
+        ? {
+            code: 'FORBIDDEN',
+            message: 'You do not have access to this essay',
+          }
+        : refused
+    );
     expect(await readEssays()).toEqual(before);
     expect(await readChanges()).toHaveLength(3);
   });

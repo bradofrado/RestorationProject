@@ -13,7 +13,9 @@ const SIDE_NAMES = { before: 'Before', after: 'After' };
 
 /** The services explain why something is refused */
 const describeRefusal = (error: unknown) =>
-  ['CONFLICT', 'NOT_FOUND', 'BAD_REQUEST'].includes(getErrorCode(error) ?? '')
+  ['CONFLICT', 'NOT_FOUND', 'BAD_REQUEST', 'FORBIDDEN'].includes(
+    getErrorCode(error) ?? ''
+  )
     ? (error as Error).message
     : describeError(error);
 
@@ -32,11 +34,11 @@ export const ChangeDetails = ({ id }: { id: string }) => {
           key={entry.id}
           entry={entry}
           // Undo is simpler for a draft that did not change since
-          canRestore={change.undo.type !== 'ready'}
+          canRestore={change.undo.type !== 'ready' || !change.mayUndo}
         />
       ))}
       <UndoStatus undo={change.undo} />
-      {change.undo.type === 'ready' && (
+      {change.undo.type === 'ready' && change.mayUndo && (
         <Button
           mode="secondary"
           className="mt-3"

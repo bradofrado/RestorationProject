@@ -5,6 +5,7 @@ import { essayDocumentSchema } from '~/utils/essay-document/schema';
 import { formatEventDate, toEventDate } from '~/utils/event-date';
 import { type CopyOf, type Entity, getChangedFields } from './change-copies';
 import { parseLinks } from './dao/categoriesDAO';
+import { type EssayViewer, whereCanSee } from './services/essay-access';
 
 /** One value as people read it, before and after a change */
 export interface ChangeRow {
@@ -44,7 +45,9 @@ export const describeEvent = (event: CopyOf<'event'>, names: Names): Values => {
 
 const describeTopic = (topic: CopyOf<'topic'>, names: Names): Values => ({
   Name: topic.name,
-  Essay: topic.pageId && (names.essays.get(topic.pageId) ?? topic.pageId),
+  Essay:
+    topic.pageId &&
+    (names.essays.get(topic.pageId) ?? 'An essay that you cannot open'),
   Color: topic.color,
   Status: describeStatus(topic.isDeleted),
 });
@@ -118,14 +121,18 @@ export const describeEntity = (entity: Entity, names: Names): ChangeRow[] => {
   }
 };
 
-/** The names of every topic and essay, also of the deleted ones */
+/** Every topic, and the essays that this person can see, also deleted ones */
 export const getNames = async (
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
+  viewer: EssayViewer
 ): Promise<Names> => {
   const topics = await tx.timelineCategory.findMany({
     select: { id: true, name: true },
   });
-  const essays = await tx.page.findMany({ select: { id: true, title: true } });
+  const essays = await tx.page.findMany({
+    where: whereCanSee(viewer),
+    select: { id: true, title: true },
+  });
   return {
     topics: new Map(topics.map(({ id, name }) => [id, name])),
     essays: new Map(essays.map(({ id, title }) => [id, title])),

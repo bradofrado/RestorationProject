@@ -102,6 +102,17 @@ export const createAutosave = <T>({
 
   return {
     withSaved,
+    /**
+     * Continues from a newer draft that was loaded. Does nothing and gives false
+     * when something here is not saved, or was saved after `from`.
+     */
+    rebase: (from: number, to: number) => {
+      if (pending || running || status.type !== 'saved' || revision !== from) {
+        return false;
+      }
+      revision = to;
+      return true;
+    },
     change: (getValue: () => T) => {
       pending = { getValue };
       if (status.type === 'conflict') return;

@@ -1,5 +1,5 @@
 /** Sent to Claude when it connects. The owner reads the wording rules. */
-export const GUIDE = `Witnesses of the Restoration is a public timeline of Latter-day Saint history. Every event is backed by links to its sources. These tools read and change the events.
+export const GUIDE = `Witnesses of the Restoration is a public timeline of Latter-day Saint history. Every event is backed by links to its sources. These tools read and change the events, and the drafts of its essays.
 
 Before adding an event
 - Search for it first with search_events, by words, by date and by link. If it is there, improve that event instead.
@@ -16,7 +16,15 @@ Wording
 - Do not state as fact what only one side claims, and do not add conclusions that the source does not draw.
 - Keep it to one or two sentences.
 
-Who may change the site
+Essays
+- Find an essay with list_essays and read its draft with get_essay before you change it. Change only the blocks that the person asked about.
+- A new footnote needs the passage from its source, copied exactly, like an event does. A quote block holds words from a source, so copy those exactly too.
+- Show the person the new text and wait for a yes before you change the draft.
+- Nobody can publish with these tools. Say that readers do not see the change until an owner publishes it on the website, and share the link to the draft.
+- When the answer is "out_of_date", someone changed the draft since you read it. Look at the blocks it returns, then send your changes again with the new revision.
+- Changes to essays can only be undone on the website, in the history of the essay.
+
+Who may change the timeline
 - Editors and admins change it right away. What anyone else sends is a suggestion, which readers cannot see until an admin approves it. The tools are the same.
 - list_changes with mySuggestions shows what happened to a suggestion, with the note of the reviewer. withdraw_suggestion takes one back.
 

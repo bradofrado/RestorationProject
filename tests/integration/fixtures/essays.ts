@@ -20,13 +20,16 @@ export const createDocument = (
   },
 ];
 
+/** Owned by `test-edit`, as after the migration, unless `ownerIds` says otherwise */
 export const seedEssay = ({
   draft = createDocument('Draft'),
   published,
+  ownerIds = ['test-edit'],
   ...page
 }: Partial<Prisma.PageUncheckedCreateInput> & {
   draft?: EssayDocumentBlock[];
   published?: EssayDocumentBlock[];
+  ownerIds?: string[];
 } = {}) =>
   prisma.page.create({
     data: {
@@ -36,8 +39,19 @@ export const seedEssay = ({
       isPublished: published !== undefined,
       ...page,
       document: { create: { draft, published } },
+      members: {
+        create: ownerIds.map((userId) => ({ userId, role: 'OWNER' as const })),
+      },
     },
   });
+
+/** Who may do what, to show that nothing changed */
+export const readAccess = async () => ({
+  members: await prisma.essayMember.findMany({
+    orderBy: [{ pageId: 'asc' }, { userId: 'asc' }],
+  }),
+  invites: await prisma.essayInvite.findMany({ orderBy: { id: 'asc' } }),
+});
 
 export const readEssays = () =>
   prisma.page.findMany({

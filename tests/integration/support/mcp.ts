@@ -1,6 +1,5 @@
 import { POST } from '~/app/mcp/route';
-import { type UserRole } from '~/utils/types/auth';
-import { getClerkId } from '../fixtures/users';
+import { getClerkId, type Person } from '../fixtures/users';
 import { TEST_ENV } from './env';
 import { createToken } from './tokens';
 
@@ -57,10 +56,10 @@ export const callTool = async (token: string, name: string, args: object) => {
     : { answer: JSON.parse(text) as Record<string, unknown> };
 };
 
-/** Claude, connected by someone with this role */
-export const claudeFor = (role: UserRole) => {
+/** Claude, connected by this person */
+export const claudeFor = (person: Person) => {
   const call = (name: string, args: object = {}) =>
-    callTool(createToken(getClerkId(role)), name, args);
+    callTool(createToken(getClerkId(person)), name, args);
   return {
     call,
     /** The answer of a call that has to work */

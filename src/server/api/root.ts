@@ -3,6 +3,7 @@ import { homeRouter } from '~/server/api/routers/home';
 import { pageRouter } from './routers/page';
 import { timelineRouter } from './routers/timeline';
 import { imageRouter } from './routers/image';
+import { essayPeopleRouter } from './routers/essay-people';
 import { historyRouter } from './routers/history';
 import { peopleRouter } from './routers/people';
 import { suggestionsRouter } from './routers/suggestions';
@@ -15,6 +16,7 @@ import { suggestionsRouter } from './routers/suggestions';
 export const appRouter = createTRPCRouter({
   home: homeRouter,
   page: pageRouter,
+  essayPeople: essayPeopleRouter,
   timeline: timelineRouter,
   image: imageRouter,
   history: historyRouter,

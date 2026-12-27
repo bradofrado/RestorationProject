@@ -116,4 +116,16 @@ describe('createAutosave', () => {
       expect(statuses).toEqual(['conflict']);
     });
   });
+
+  it('continues from a newer draft only when nothing is unsaved', async () => {
+    const { autosave, save } = setup(next);
+    expect(autosave.rebase(0, 5)).toBe(true);
+    autosave.change(() => 'a');
+    expect(autosave.rebase(5, 6)).toBe(false);
+    await autosave.flush();
+    expect(save.mock.calls).toEqual([['a', 5]]);
+    // The draft that was loaded is older than what was saved since
+    expect(autosave.rebase(5, 7)).toBe(false);
+    expect(autosave.rebase(6, 7)).toBe(true);
+  });
 });

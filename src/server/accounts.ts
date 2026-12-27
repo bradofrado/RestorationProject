@@ -43,7 +43,8 @@ export const dbToUser = ({ id, name, email, image, role }: UserDB): User => ({
   role: userRoleSchema.parse(role),
 });
 
-const getVerifiedEmails = (account: ClerkAccount) =>
+/** In lower case */
+export const getVerifiedEmails = (account: ClerkAccount) =>
   account.emailAddresses
     .filter(({ verification }) => verification?.status === 'verified')
     // The primary address comes first

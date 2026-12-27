@@ -3,15 +3,19 @@ import { type Prisma } from '@prisma/client';
 import {
   type Entity,
   getChangedFields,
+  isEssayType,
   loadCopy,
   parseEntity,
 } from '~/server/change-copies';
 import { recordChange } from '~/server/changes';
 import { type Db, inTransaction } from '~/server/db';
 import { getAuthorName } from '~/utils/change-author';
+import { essayDocumentSchema } from '~/utils/essay-document/schema';
 import { type Actor, requireEditor } from './actor';
 import { ServiceError } from './error';
-import { rejectUsedUrl } from './essays';
+import { requireEssayAccess } from './essay-access';
+import { storeDraft } from './essay-drafts';
+import { createConflict, createNotFound, rejectUsedUrl } from './essays';
 import { rejectUsedName } from './topics';
 
 const changeArgs = {
@@ -23,8 +27,15 @@ const changeArgs = {
 
 export type ChangeWithEntries = Prisma.ChangeGetPayload<typeof changeArgs>;
 
-export const findChange = (db: Db, id: string) =>
-  db.change.findFirst({ where: { id, status: 'APPLIED' }, ...changeArgs });
+export const findChange = (
+  db: Db,
+  id: string,
+  where: Prisma.ChangeWhereInput = {}
+) =>
+  db.change.findFirst({
+    where: { id, status: 'APPLIED', AND: where },
+    ...changeArgs,
+  });
 
 const laterChangeSelect = {
   id: true,
@@ -203,38 +214,77 @@ const putBack = async (
         })
         .catch(rejectUsedUrl);
       return;
-    case 'essayDraft':
-      await tx.essayDocument.update({
-        where: { pageId: id },
-        data: {
-          draft: (entity.before?.draft ?? []) as Prisma.InputJsonValue,
-          // So that an editor that is open does not save over it
-          revision: { increment: 1 },
-        },
+    case 'essayDraft': {
+      const current = await tx.essayDocument.findFirst({
+        where: { pageId: id, page: { isDeleted: false } },
       });
+      if (!current) throw createNotFound();
+      const draft = essayDocumentSchema.parse(entity.before?.draft ?? []);
+      if (!(await storeDraft(tx, id, draft, current))) throw createConflict();
       return;
+    }
     case 'essayPublished':
       throw new Error('Publishing cannot be undone');
   }
 };
 
+/** Editors undo changes to the timeline, and people with access to an essay its changes */
+const requireMayUndo = async (
+  db: Db,
+  actor: Actor,
+  change: ChangeWithEntries
+) => {
+  for (const { entityType, entityId } of change.entries) {
+    if (!isEssayType(entityType)) requireEditor(actor);
+    else {
+      await requireEssayAccess(
+        db,
+        actor,
+        entityId ?? '',
+        entityType === 'essayDraft' ? 'canEdit' : 'canManage'
+      );
+    }
+  }
+};
+
+/** Whether the website offers to undo it */
+export const mayUndo = async (
+  db: Db,
+  actor: Actor,
+  change: ChangeWithEntries
+) => {
+  try {
+    await requireMayUndo(db, actor, change);
+    return true;
+  } catch (error) {
+    if (error instanceof ServiceError) return false;
+    throw error;
+  }
+};
+
 /** Claude only undoes what its person did to the timeline */
-const checkMayUndo = (actor: Actor, change: ChangeWithEntries) => {
-  requireEditor(actor);
-  if (actor.via !== 'MCP') return;
-  if (change.authorId !== actor.userId) {
-    throw new ServiceError(
-      'UNAUTHORIZED',
-      'Someone else made this change, so it can only be undone on the website'
-    );
+const checkMayUndo = async (
+  db: Db,
+  actor: Actor,
+  change: ChangeWithEntries
+) => {
+  if (actor.via === 'MCP') {
+    requireEditor(actor);
+    if (change.authorId !== actor.userId) {
+      throw new ServiceError(
+        'UNAUTHORIZED',
+        'Someone else made this change, so it can only be undone on the website'
+      );
+    }
+    // Undoing the deletion of an essay would show it to readers again
+    if (change.entries.some((x) => isEssayType(x.entityType))) {
+      throw new ServiceError(
+        'UNAUTHORIZED',
+        'Changes to essays can only be undone on the website'
+      );
+    }
   }
-  // Undoing the deletion of an essay would show it to readers again
-  if (change.entries.some((x) => !['event', 'topic'].includes(x.entityType))) {
-    throw new ServiceError(
-      'UNAUTHORIZED',
-      'Changes to essays can only be undone on the website'
-    );
-  }
+  await requireMayUndo(db, actor, change);
 };
 
 /** Refuses changes that this person may not undo */
@@ -243,12 +293,11 @@ export const findUndoableChange = async (
   actor: Actor,
   changeId: string
 ) => {
-  requireEditor(actor);
   const change = await findChange(db, changeId);
   if (!change) {
     throw new ServiceError('NOT_FOUND', 'This change does not exist');
   }
-  checkMayUndo(actor, change);
+  await checkMayUndo(db, actor, change);
   return change;
 };
 
@@ -271,7 +320,6 @@ export const undoChange = async ({
   changeId: string;
   reason?: string;
 }) => {
-  requireEditor(actor);
   return await inTransaction(db, async (tx) => {
     // So that two people cannot undo it at the same time
     await tx.$queryRaw`SELECT 1 FROM "Change" WHERE "id" = ${changeId} FOR UPDATE`;

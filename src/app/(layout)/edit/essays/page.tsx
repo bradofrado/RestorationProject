@@ -1,7 +1,7 @@
 import { type Metadata, type NextPage } from 'next';
 import { redirect } from 'next/navigation';
 import { getViewer } from '~/server/auth';
-import { canEdit } from '~/utils/can-edit';
+import { canOpenEditPages } from '~/server/services/essay-access';
 import { EssayDraftPage } from '~/utils/components/essay-editor/essay-drafts';
 import { EditTabs } from '../edit-tabs';
 
@@ -16,7 +16,7 @@ const EditEssaysPage: NextPage<EditEssaysPageProps> = async ({
 }) => {
   const viewer = await getViewer();
   if (!viewer) redirect('/login');
-  if (!canEdit(viewer)) redirect('/');
+  if (!(await canOpenEditPages(viewer))) redirect('/');
 
   const { id } = await searchParams;
   return typeof id === 'string' ? (

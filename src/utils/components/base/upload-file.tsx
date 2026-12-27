@@ -1,6 +1,7 @@
 'use client';
 import { PhotographIcon } from '@heroicons/react/outline';
 import { useState } from 'react';
+import { MAX_IMAGE_MEGABYTES } from '~/utils/image-file';
 
 interface UploadFileProps {
   onChange: (file: File) => void | Promise<void>;
@@ -19,10 +20,14 @@ export const UploadFile: React.FunctionComponent<UploadFileProps> = ({
     const ret = onChange(file);
     if (ret && 'then' in ret) {
       setIsLoading(true);
+      setError('');
       ret
         .then(() => setIsLoading(false))
-        .catch(() => {
-          setError('There was an error uploading the image');
+        .catch((error: unknown) => {
+          setError(
+            (error instanceof Error && error.message) ||
+              'There was an error uploading the image'
+          );
           setIsLoading(false);
         });
     }
@@ -55,7 +60,7 @@ export const UploadFile: React.FunctionComponent<UploadFileProps> = ({
               <p className="pl-1">or drag and drop</p>
             </div>
             <p className="text-xs leading-5 text-gray-600">
-              PNG, JPG, GIF up to 10MB
+              PNG, JPG, GIF or WebP up to {MAX_IMAGE_MEGABYTES} MB
             </p>
           </>
         )}

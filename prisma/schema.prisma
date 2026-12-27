@@ -44,20 +44,21 @@ model Session {
 }
 
 model User {
-  id            String    @id @default(cuid())
+  id            String        @id @default(cuid())
   name          String
-  email         String    @unique
+  email         String        @unique
   emailVerified DateTime?
   password      String
   image         String?
-  role          String    @default("user")
+  role          String        @default("user")
   /// Empty until the person first signs in with Clerk
-  clerkId       String?   @unique
+  clerkId       String?       @unique
   accounts      Account[]
   sessions      Session[]
   logs          Logging[]
-  changes       Change[]  @relation("ChangeAuthor")
-  reviews       Change[]  @relation("ChangeReviewer")
+  changes       Change[]      @relation("ChangeAuthor")
+  reviews       Change[]      @relation("ChangeReviewer")
+  essays        EssayMember[]
 }
 
 model VerificationToken {
@@ -91,21 +92,62 @@ model Page {
   settings    ComponentSettings[]
   categories  TimelineCategory[]
   document    EssayDocument?
+  members     EssayMember[]
+  invites     EssayInvite[]
   isDeleted   Boolean             @default(false)
   isPublished Boolean             @default(false)
 }
 
 /// The text of an essay, as an array of BlockNote blocks
 model EssayDocument {
-  pageId        String    @id
-  page          Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
-  draft         Json
-  published     Json?
-  schemaVersion Int       @default(1)
-  revision      Int       @default(0)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  publishedAt   DateTime?
+  pageId         String    @id
+  page           Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  draft          Json
+  published      Json?
+  schemaVersion  Int       @default(1)
+  revision       Int       @default(0)
+  /// In which revision each block of the draft last changed. The format is in
+  /// src/utils/essay-document/block-revisions.ts.
+  blockRevisions Json?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  publishedAt    DateTime?
+}
+
+enum EssayRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+/// Who can open an essay that is not published. Admins can open every essay.
+model EssayMember {
+  page      Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  pageId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  role      EssayRole
+  createdAt DateTime  @default(now())
+
+  @@id([pageId, userId])
+  @@index([userId])
+}
+
+/// A link that lets one person open an essay. Only a hash of its token is kept.
+model EssayInvite {
+  id          String    @id @default(uuid())
+  page        Page      @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  pageId      String
+  email       String
+  role        EssayRole
+  tokenHash   String    @unique
+  invitedById String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+
+  @@index([pageId])
 }
 
 model ComponentSettings {

@@ -89,13 +89,17 @@ describe.each(KINDS)('$name', ({ prepare, op, type, summary }) => {
     const id = await record((await prepare())());
     const before = await readStoredValues();
     revalidated.clear();
-    expect(await refusal(as(visitor).history.undoChange.mutate(id))).toEqual({
-      code: 'UNAUTHORIZED',
-      message:
-        visitor === 'user'
-          ? 'Only editors and admins can do this'
-          : 'UNAUTHORIZED',
-    });
+    const isEssay = type.startsWith('essay');
+    expect(await refusal(as(visitor).history.undoChange.mutate(id))).toEqual(
+      visitor !== 'user'
+        ? { code: 'UNAUTHORIZED', message: 'UNAUTHORIZED' }
+        : isEssay
+        ? { code: 'FORBIDDEN', message: 'You do not have access to this essay' }
+        : {
+            code: 'UNAUTHORIZED',
+            message: 'Only editors and admins can do this',
+          }
+    );
     expect(await readStoredValues()).toEqual(before);
     expect(await readChanges()).toHaveLength(1);
     expect(revalidated.size).toBe(0);

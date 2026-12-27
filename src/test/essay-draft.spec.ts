@@ -32,8 +32,14 @@ const createDocument = (text: string): EssayDocumentBlock[] => [
 const stored = (text: string): unknown =>
   JSON.parse(JSON.stringify(createDocument(text)));
 
+/** The integration tests check each role */
+const essayMember = {
+  findUnique: () => Promise.resolve({ role: 'OWNER' }),
+};
+
 /** What recordChange needs. The integration tests check what it records. */
 const changeLog = {
+  essayMember,
   $queryRaw: () => Promise.resolve([]),
   change: { create: () => Promise.resolve({ id: 'change' }) },
 };
@@ -131,12 +137,12 @@ describe('saveEssayDraft', () => {
 describe('getEssayDraft', () => {
   it('tells whether the draft differs from what is published', async () => {
     const { db } = createDb();
-    const get = () => getEssayDraft({ db, pageId: '1' });
+    const get = () => getEssayDraft({ db, viewer: actor, pageId: '1' });
     expect(await get()).toMatchObject({ revision: 3, isChanged: false });
     const document = createDocument('New');
     await saveEssayDraft({ actor, db, pageId: '1', revision: 3, document });
     expect(await get()).toMatchObject({ revision: 4, isChanged: true });
-    expect(await getEssayDraft({ db, pageId: '2' })).toBeNull();
+    expect(await getEssayDraft({ db, viewer: actor, pageId: '2' })).toBeNull();
   });
 });
 
@@ -208,6 +214,7 @@ describe('details of an essay', () => {
 describe('findEssay', () => {
   const createEssayDb = (page: object) =>
     ({
+      essayMember,
       page: {
         findFirst: ({ where }: { where: { isPublished?: true } }) =>
           Promise.resolve(
@@ -220,7 +227,8 @@ describe('findEssay', () => {
   const document = { draft: stored('Draft'), published: stored('Live') };
   const find = async (page: object, isEditor: boolean, isPreview: boolean) => {
     const db = createEssayDb(page);
-    const essay = await findEssay({ db, url: 'essay', isEditor, isPreview });
+    const viewer = isEditor ? actor : null;
+    const essay = await findEssay({ db, url: 'essay', viewer, isPreview });
     return essay && (essay.blocks ? JSON.stringify(essay.blocks) : 'old');
   };
 

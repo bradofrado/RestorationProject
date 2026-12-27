@@ -5,15 +5,18 @@ import { type Db } from '~/server/db';
 import { isSameDocument } from '~/server/dao/essayDAO';
 import { type EssayDetails } from '~/utils/essay-document/details';
 import {
+  essayDocumentSchema,
   essayDraftSchema,
   type EssayDocumentBlock,
 } from '~/utils/essay-document/schema';
 import { type Actor, requireEditor } from './actor';
 import { isPrismaError, ServiceError } from './error';
+import { requireEssayAccess } from './essay-access';
+import { storeDraft } from './essay-drafts';
 
-const createConflict = () =>
+export const createConflict = () =>
   new ServiceError('CONFLICT', 'This essay was changed somewhere else');
-const createNotFound = () =>
+export const createNotFound = () =>
   new ServiceError('NOT_FOUND', 'This essay does not exist or was deleted');
 
 interface EssayRequest {
@@ -28,45 +31,48 @@ type DraftRequest = EssayRequest & {
 };
 
 /**
- * Saves a draft, unless someone saved a newer one than `revision`. The website
- * saves while someone types, which is the only write that is not recorded.
+ * Saves what someone types on the website, unless someone saved a newer draft
+ * than `revision`. This is the only write that is not recorded.
  */
-export const saveEssayDraft = async (request: DraftRequest) => {
-  const { db, actor, pageId } = request;
-  requireEditor(actor);
-  if (actor.via === 'WEBSITE') return await writeDraft(db, request);
+export const saveEssayDraft = async ({
+  db,
+  actor,
+  pageId,
+  revision,
+  document,
+}: DraftRequest) => {
+  await requireEssayAccess(db, actor, pageId, 'canEdit');
+  const read = () =>
+    db.essayDocument.findFirst({
+      where: { pageId, page: { isDeleted: false } },
+      select: {
+        draft: true,
+        published: true,
+        revision: true,
+        blockRevisions: true,
+      },
+    });
+  const current = await read();
+  if (!current) throw createNotFound();
 
-  const options = { db, action: 'essay.edit' };
-  const { result } = await recordChange(actor, options, async (scope) => {
-    await scope.track('essayDraft', pageId);
-    return await writeDraft(scope.tx, request);
-  });
-  return result;
-};
-
-const writeDraft = async (
-  db: Db,
-  { pageId, revision, document }: Omit<DraftRequest, 'db' | 'actor'>
-) => {
-  const { count } = await db.essayDocument.updateMany({
-    where: { pageId, revision, page: { isDeleted: false } },
-    data: { draft: document, revision: { increment: 1 } },
-  });
-
-  const saved = await db.essayDocument.findFirst({
-    where: { pageId, page: { isDeleted: false } },
-    select: { draft: true, published: true, revision: true },
-  });
-  if (!saved) throw createNotFound();
-
-  // When the reply to a save gets lost, the editor sends the same draft again
-  if (count === 0 && !isSameDocument(document, saved.draft)) {
-    throw createConflict();
+  const newRevision =
+    current.revision === revision
+      ? await storeDraft(db, pageId, document, current)
+      : null;
+  if (newRevision !== null) {
+    return {
+      revision: newRevision,
+      isChanged: !isSameDocument(document, current.published),
+    };
   }
 
+  const newer = await read();
+  if (!newer) throw createNotFound();
+  // When the reply to a save gets lost, the editor sends the same draft again
+  if (!isSameDocument(document, newer.draft)) throw createConflict();
   return {
-    revision: count ? revision + 1 : saved.revision,
-    isChanged: !isSameDocument(document, saved.published),
+    revision: newer.revision,
+    isChanged: !isSameDocument(document, newer.published),
   };
 };
 
@@ -77,7 +83,7 @@ export const publishEssay = async ({
   pageId,
   revision,
 }: EssayRequest & { revision: number }) => {
-  requireEditor(actor);
+  await requireEssayAccess(db, actor, pageId, 'canManage');
   const options = { db, action: 'essay.publish' };
   const { result } = await recordChange(actor, options, async (scope) => {
     const { tx } = scope;
@@ -132,7 +138,7 @@ const updatePage = ({
     });
 
 export const unpublishEssay = async ({ db, actor, pageId }: EssayRequest) => {
-  requireEditor(actor);
+  await requireEssayAccess(db, actor, pageId, 'canManage');
   const options = { db, action: 'essay.unpublish' };
   const { result } = await recordChange(actor, options, async (scope) => {
     await scope.track('essayPublished', pageId);
@@ -146,7 +152,7 @@ export const unpublishEssay = async ({ db, actor, pageId }: EssayRequest) => {
 };
 
 export const deleteEssay = async ({ db, actor, pageId }: EssayRequest) => {
-  requireEditor(actor);
+  await requireEssayAccess(db, actor, pageId, 'canManage');
   const options = { db, action: 'essay.delete' };
   const { result } = await recordChange(actor, options, async (scope) => {
     await scope.track('essayDetails', pageId);
@@ -168,33 +174,43 @@ export const rejectUsedUrl = (error: unknown): never => {
     : error;
 };
 
-/** The page and its empty document are made together, or not at all */
+/**
+ * The page, its empty document and its owner are made together, or not at all.
+ * Whoever makes an essay owns it.
+ */
 export const createEssay = async ({
   db,
   actor,
   details,
+  reason,
 }: {
   db: Db;
   actor: Actor;
   details: EssayDetails;
+  reason?: string;
 }) => {
   requireEditor(actor);
-  const options = { db, action: 'essay.create' };
-  const { result } = await recordChange(actor, options, async (scope) => {
-    const page = await scope.tx.page
-      .create({
-        data: {
-          ...details,
-          isPublished: false,
-          document: { create: { draft: [] } },
-        },
-        select: { id: true },
-      })
-      .catch(rejectUsedUrl);
-    scope.trackNew('essayDetails', page.id);
-    return page;
-  });
-  return result;
+  const options = { db, action: 'essay.create', reason };
+  const { result, changeId } = await recordChange(
+    actor,
+    options,
+    async (scope) => {
+      const page = await scope.tx.page
+        .create({
+          data: {
+            ...details,
+            isPublished: false,
+            document: { create: { draft: [] } },
+            members: { create: { userId: actor.userId, role: 'OWNER' } },
+          },
+          select: { id: true },
+        })
+        .catch(rejectUsedUrl);
+      scope.trackNew('essayDetails', page.id);
+      return page;
+    }
+  );
+  return { ...result, changeId };
 };
 
 export const updateEssayDetails = async ({
@@ -203,7 +219,7 @@ export const updateEssayDetails = async ({
   pageId,
   details,
 }: EssayRequest & { details: EssayDetails }) => {
-  requireEditor(actor);
+  await requireEssayAccess(db, actor, pageId, 'canManage');
   const options = { db, action: 'essay.details' };
   const { result } = await recordChange(actor, options, async (scope) => {
     const { tx } = scope;
@@ -237,7 +253,6 @@ export const restoreEssayVersion = async ({
   entryId: string;
   side: 'before' | 'after';
 }) => {
-  requireEditor(actor);
   const entry = await db.changeEntry.findFirst({
     where: { id: entryId, change: { status: 'APPLIED' } },
   });
@@ -250,6 +265,7 @@ export const restoreEssayVersion = async ({
   }
 
   const pageId = entry.entityId;
+  await requireEssayAccess(db, actor, pageId, 'canEdit');
   await recordChange(
     actor,
     {
@@ -260,12 +276,14 @@ export const restoreEssayVersion = async ({
     },
     async (scope) => {
       await scope.track('essayDraft', pageId);
-      const { count } = await scope.tx.essayDocument.updateMany({
+      const current = await scope.tx.essayDocument.findFirst({
         where: { pageId, page: { isDeleted: false } },
-        // The new revision keeps an editor that is open from saving over it
-        data: { draft: version, revision: { increment: 1 } },
       });
-      if (!count) throw createNotFound();
+      if (!current) throw createNotFound();
+      const draft = essayDocumentSchema.parse(version);
+      if (!(await storeDraft(scope.tx, pageId, draft, current))) {
+        throw createConflict();
+      }
     }
   );
   return { pageId };
