@@ -13,6 +13,7 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 - Never log passwords, tokens, emails or whole documents.
 - Accept only http and https links. Never render stored text as HTML.
 - Essays are BlockNote documents, described in `docs/essay-editor`. Public pages must not load BlockNote.
+- Never use the native `<select>`. Use `SelectDropdown` or `Dropdown` from `src/utils/components/base`.
 - Use `zod` in the app and `zod4` only in `src/server/mcp`, which holds the tools that Claude uses at `/mcp`.
 
 ## Commands

@@ -1,4 +1,5 @@
 import { compareLines } from '~/utils/compare-lines';
+import { compareText, type TextPart } from '~/utils/compare-text';
 import { describeDocument } from '~/utils/essay-document/describe-document';
 import { type EssayDocumentBlock } from '~/utils/essay-document/schema';
 
@@ -38,6 +39,63 @@ describe('compareLines', () => {
     const lines = (name: string) =>
       Array.from({ length: 3000 }, (_, i) => `${name} ${i}`);
     expect(compareLines(lines('a'), lines('b'))).toHaveLength(3000);
+  });
+});
+
+describe('compareText', () => {
+  const show = (parts: TextPart[]) =>
+    parts.map((x) => (x.isChanged ? `[${x.text}]` : x.text)).join('');
+
+  it.each([
+    ['nothing', 'Same', 'Same', 'Same', 'Same'],
+    [
+      'a changed letter',
+      '1830-04-06',
+      '1830-04-07',
+      '1830-04-0[6]',
+      '1830-04-0[7]',
+    ],
+    [
+      'an added letter',
+      'He recieves it',
+      'He receives it',
+      'He rec[i]eves it',
+      'He rece[i]ves it',
+    ],
+    [
+      'an added word',
+      'the plates',
+      'the gold plates',
+      'the plates',
+      'the [gold ]plates',
+    ],
+    [
+      'a removed end',
+      'He left. Then',
+      'He left.',
+      'He left.[ Then]',
+      'He left.',
+    ],
+    [
+      'another word',
+      'Emma went home',
+      'Emma stayed home',
+      'Emma [went] home',
+      'Emma [stayed] home',
+    ],
+    [
+      'another text',
+      'Old words here',
+      'Something new',
+      '[Old words here]',
+      '[Something new]',
+    ],
+    ['a new text', '', 'New', '', '[New]'],
+    ['an accent', 'cafe\u0301s', 'cafes', 'caf[e\u0301]s', 'caf[e]s'],
+  ])('marks %s', (_, before, after, shownBefore, shownAfter) => {
+    const parts = compareText(before, after);
+    expect(show(parts.before)).toBe(shownBefore);
+    expect(show(parts.after)).toBe(shownAfter);
   });
 });
 

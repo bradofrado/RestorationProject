@@ -12,6 +12,7 @@ import {
   type HistoryFilter,
 } from '~/utils/types/history';
 import Button from '../base/buttons/button';
+import { SelectDropdown } from '../base/select-dropdown';
 import { ChangeDetails } from './change-details';
 
 type Change = RouterOutputs['history']['getChanges']['changes'][number];
@@ -197,19 +198,18 @@ const Select = <T extends string>({
   options,
   onChange,
 }: SelectProps<T>) => (
-  <label className="font-medium">
-    {label}
-    <select
-      className="mt-1 block rounded-md border border-gray-300 py-1.5 pl-3 pr-8 text-sm font-normal"
+  <div>
+    <span aria-hidden className="mb-1 block font-medium">
+      {label}
+    </span>
+    <SelectDropdown<T | ''>
+      label={label}
       value={value ?? ''}
-      onChange={(e) => onChange((e.target.value || undefined) as T | undefined)}
-    >
-      <option value="">All</option>
-      {options.map(([value, name]) => (
-        <option key={value} value={value}>
-          {name}
-        </option>
-      ))}
-    </select>
-  </label>
+      items={[
+        { id: '', name: 'All' },
+        ...options.map(([id, name]) => ({ id, name })),
+      ]}
+      onChange={(value) => onChange(value || undefined)}
+    />
+  </div>
 );

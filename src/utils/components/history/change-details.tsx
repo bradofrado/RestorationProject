@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import Link from 'next/link';
 import { api, type RouterOutputs } from '~/utils/api';
 import { getAuthorName } from '~/utils/change-author';
+import { compareText, type TextPart } from '~/utils/compare-text';
 import { getHistoryUrl } from '~/utils/types/history';
 import Button from '../base/buttons/button';
 import { describeError, getErrorCode } from '../essay-editor/describe-error';
@@ -113,15 +114,18 @@ const EntryDetails = ({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ label, before, after }, i) => (
-            <tr key={i} className="border-t border-rule align-top">
-              <th scope="row" className="py-1 pr-2 font-normal text-grey">
-                {label}
-              </th>
-              <Value text={before} />
-              <Value text={after} />
-            </tr>
-          ))}
+          {rows.map(({ label, before, after }, i) => {
+            const parts = compareText(before ?? '', after ?? '');
+            return (
+              <tr key={i} className="border-t border-rule align-top">
+                <th scope="row" className="py-1 pr-2 font-normal text-grey">
+                  {label}
+                </th>
+                <Value parts={parts.before} side="before" />
+                <Value parts={parts.after} side="after" />
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     ) : (
@@ -131,11 +135,35 @@ const EntryDetails = ({
   </article>
 );
 
-const Value = ({ text }: { text: string | null }) => (
-  <td className="whitespace-pre-wrap break-words py-1 pr-3">
-    {text ?? <span className="text-grey">None</span>}
-  </td>
-);
+/** A value with what was removed from it, or added to it, marked */
+const Value = ({
+  parts,
+  side,
+}: {
+  parts: TextPart[];
+  side: keyof typeof SIDE_NAMES;
+}) => {
+  const Mark = side === 'before' ? 'del' : 'ins';
+  const color = side === 'before' ? 'bg-red-200' : 'bg-green-200';
+  return (
+    <td className="whitespace-pre-wrap break-words py-1 pr-3">
+      {parts.length ? (
+        parts.map(({ text, isChanged }, i) =>
+          isChanged ? (
+            <Mark key={i} className={`rounded-sm no-underline ${color}`}>
+              {/* A line break alone would not show */}
+              {/^\n+$/.test(text) ? text.replace(/\n/g, '↵\n') : text}
+            </Mark>
+          ) : (
+            <span key={i}>{text}</span>
+          )
+        )
+      ) : (
+        <span className="text-grey">None</span>
+      )}
+    </td>
+  );
+};
 
 const RestoreButtons = ({
   entryId,

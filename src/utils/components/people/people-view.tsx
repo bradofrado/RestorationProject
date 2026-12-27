@@ -4,15 +4,16 @@ import { useState } from 'react';
 import { api, type RouterOutputs } from '~/utils/api';
 import { type UserRole } from '~/utils/types/auth';
 import Button from '../base/buttons/button';
+import { SelectDropdown } from '../base/select-dropdown';
 import { describeEditError } from '../edit/describe-edit-error';
 
 type Person = RouterOutputs['people']['search']['people'][number];
 
-const ROLE_NAMES: Record<UserRole, string> = {
-  user: 'User',
-  edit: 'Editor',
-  admin: 'Admin',
-};
+const ROLES: { id: UserRole; name: string }[] = [
+  { id: 'user', name: 'User' },
+  { id: 'edit', name: 'Editor' },
+  { id: 'admin', name: 'Admin' },
+];
 
 /** Where admins change what people may do */
 export const PeopleView = ({ viewerId }: { viewerId: string }) => {
@@ -98,22 +99,16 @@ const PersonItem = ({
           </p>
         )}
       </div>
-      <select
-        aria-label={`Role of ${name}`}
-        className="rounded-md border border-gray-300 py-1.5 pl-3 pr-8 text-sm disabled:text-grey"
+      <SelectDropdown
+        label={`Role of ${name}`}
         // Nobody can remove their own admin role
         disabled={isViewer || change.isLoading}
-        value={change.isLoading ? change.variables?.role : role}
-        onChange={(e) =>
-          change.mutate({ userId: id, role: e.target.value as UserRole })
+        value={
+          (change.isLoading && change.variables?.role) || (role as UserRole)
         }
-      >
-        {Object.entries(ROLE_NAMES).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
+        items={ROLES}
+        onChange={(role) => change.mutate({ userId: id, role })}
+      />
     </li>
   );
 };
