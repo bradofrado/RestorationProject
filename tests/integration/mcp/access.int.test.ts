@@ -173,6 +173,22 @@ describe('tools/list', () => {
       'copied exactly'
     );
   });
+
+  test('asks for original sources where links are written', async () => {
+    const tools = await list();
+    for (const name of ['add_events', 'update_events']) {
+      const tool = tools.find((x) => x.name === name);
+      expect(tool?.description).toContain('Look first for the original source');
+      expect(tool?.description).toContain(
+        'only when no original can be found, and say so in the note'
+      );
+      const { links } =
+        tool?.inputSchema.properties?.events?.items?.properties ?? {};
+      expect(links?.items?.properties?.note?.description).toContain(
+        'secondary site'
+      );
+    }
+  });
 });
 
 test('Claude gets the guide and the icons when it connects', async () => {
@@ -185,6 +201,10 @@ test('Claude gets the guide and the icons when it connects', async () => {
     clientInfo: { name: 'test', version: '1' },
   });
   expect(instructions).toContain('Never write a link or a quote from memory');
+  expect(instructions).toContain('Look for the original first');
+  expect(instructions).toContain(
+    'Use a secondary site only when you cannot find the original, and say so in the note'
+  );
   expect(instructions).toContain('Call send_feedback, once for each issue');
   expect(serverInfo.name).toBe('witnesses-of-the-restoration');
   const paths = serverInfo.icons.map(({ src }) => {
