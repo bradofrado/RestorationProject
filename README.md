@@ -106,7 +106,7 @@ It is off until `MCP_RESOURCE_URL` is set to the exact address that people conne
 2. Allow public clients (Client ID Metadata Documents).
 3. Turn on **Include Audience**. Without it, every token is refused.
 
-Then add the address as a custom connector in Claude, or run `claude mcp add --transport http witnesses https://witnessesoftherestoration.com/mcp` and sign in with `/mcp` in Claude Code.
+Then add the address as a custom connector in Claude, or run `claude mcp add --transport http witnesses https://witnessesoftherestoration.com/mcp` and sign in with `/mcp` in Claude Code. The public page `/contribute` shows visitors how to connect Claude or ChatGPT.
 
 To try it locally, set `MCP_RESOURCE_URL="http://localhost:3000/mcp"` and use Claude Code, because Claude on the web cannot reach your computer.
 
