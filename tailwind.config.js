@@ -71,6 +71,19 @@ const config = {
       padding: {
         gutter: 'clamp(20px, 5vw, 72px)',
       },
+      keyframes: {
+        // Only hides what does not fit yet, so that menus can stick out later
+        'collapsible-down': {
+          from: { height: '0', overflow: 'hidden' },
+          to: {
+            height: 'var(--radix-collapsible-content-height)',
+            overflow: 'hidden',
+          },
+        },
+      },
+      animation: {
+        'collapsible-down': 'collapsible-down 0.2s ease-out',
+      },
       transitionProperty: {
         width: 'width',
       },
