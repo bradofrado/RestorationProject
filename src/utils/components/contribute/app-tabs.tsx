@@ -1,11 +1,9 @@
 'use client';
 
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { type ReactNode } from 'react';
 import { CONTRIBUTE_URL } from '~/utils/types/contribute';
-import { SUGGEST_URL } from '~/utils/types/suggestions';
 
 const linkClass =
   'font-semibold text-red underline underline-offset-4 hover:text-red-dark';
@@ -51,18 +49,6 @@ const ClaudeSteps = () => (
 
 const ChatGptSteps = () => (
   <>
-    <div
-      role="note"
-      className="mb-5 border-l-4 border-red bg-tint px-4 py-3 leading-[1.6]"
-    >
-      This needs a ChatGPT Business, Enterprise or Edu plan, and your workspace
-      may only let an admin or owner add it. On any other plan, use Claude or
-      the{' '}
-      <Link href={SUGGEST_URL} className={linkClass}>
-        Suggest an event
-      </Link>{' '}
-      form on this website.
-    </div>
     <p className="mb-5 leading-[1.6]">
       Works in ChatGPT on the web, not in the mobile app.
     </p>

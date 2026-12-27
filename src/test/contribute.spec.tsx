@@ -38,17 +38,6 @@ describe('/contribute', () => {
     expect(tab(name)).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('says which ChatGPT plans work, and links to the form', () => {
-    setUrl('/contribute?app=chatgpt');
-    render(<ContributePage />);
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'Business, Enterprise or Edu'
-    );
-    expect(
-      screen.getByRole('link', { name: 'Suggest an event' })
-    ).toHaveAttribute('href', '/suggestions/new');
-  });
-
   it('changes tab with a click or the arrow keys, and keeps it in the address', async () => {
     const user = userEvent.setup();
     render(<ContributePage />);
