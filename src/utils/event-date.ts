@@ -53,6 +53,28 @@ export const isEventDate = (date: string) => {
   );
 };
 
+const MILLISECONDS_A_DAY = 86_400_000;
+const UNITS = {
+  EXACT: 'day',
+  ESTIMATE_MONTH: 'month',
+  ESTIMATE_YEAR: 'year',
+} as const;
+
+/** The first and last day it may have happened on, counted from 1970 */
+export const getDayRange = (
+  date: EventDate,
+  endDate: EventDate | null = null
+) => {
+  const toDay = (moment: dayjs.Dayjs) =>
+    Math.floor(moment.valueOf() / MILLISECONDS_A_DAY);
+  const start = dayjs.utc(firstDay(date));
+  const end = dayjs.utc(firstDay(endDate ?? date));
+  return {
+    first: toDay(start),
+    last: toDay(end.endOf(UNITS[getDateType(endDate ?? date)])),
+  };
+};
+
 export const getYear = (date: EventDate) =>
   Number(date.slice(0, LENGTHS.ESTIMATE_YEAR));
 

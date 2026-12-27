@@ -5,6 +5,8 @@ export const HISTORY_SOURCES = ['WEBSITE', 'MCP'] as const;
 
 /** Which changes the history page shows */
 export const historyFilterSchema = z.object({
+  /** Only this change */
+  id: z.string().optional(),
   authorId: z.string().optional(),
   via: z.enum(HISTORY_SOURCES).optional(),
   type: z.enum(HISTORY_TYPES).optional(),
@@ -12,6 +14,9 @@ export const historyFilterSchema = z.object({
   itemId: z.string().optional(),
 });
 export type HistoryFilter = z.infer<typeof historyFilterSchema>;
+
+export const getChangeUrl = (id: string) =>
+  `/edit/history?id=${encodeURIComponent(id)}`;
 
 export const getHistoryUrl = (
   type: (typeof HISTORY_TYPES)[number],

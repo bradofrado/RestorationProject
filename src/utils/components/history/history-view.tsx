@@ -57,7 +57,11 @@ export const HistoryView = ({ filter = {} }: { filter?: HistoryFilter }) => {
             </h2>
             <ul className="divide-y divide-rule">
               {changes.map((change) => (
-                <ChangeItem key={change.id} change={change} />
+                <ChangeItem
+                  key={change.id}
+                  change={change}
+                  isOpenAtFirst={change.id === filter.id}
+                />
               ))}
             </ul>
           </section>
@@ -77,8 +81,14 @@ export const HistoryView = ({ filter = {} }: { filter?: HistoryFilter }) => {
   );
 };
 
-const ChangeItem = ({ change }: { change: Change }) => {
-  const [isOpen, setIsOpen] = useState(false);
+const ChangeItem = ({
+  change,
+  isOpenAtFirst,
+}: {
+  change: Change;
+  isOpenAtFirst: boolean;
+}) => {
+  const [isOpen, setIsOpen] = useState(isOpenAtFirst);
   const detailsId = useId();
   return (
     <li>
@@ -118,7 +128,7 @@ const ChangeItem = ({ change }: { change: Change }) => {
 const Filters = ({ filter }: { filter: HistoryFilter }) => {
   const router = useRouter();
   const authors = api.history.getAuthors.useQuery();
-  const { itemId, type, via, authorId } = filter;
+  const { id, itemId, type, via, authorId } = filter;
 
   const change = (change: HistoryFilter) => {
     const params = new URLSearchParams();
@@ -128,6 +138,16 @@ const Filters = ({ filter }: { filter: HistoryFilter }) => {
     router.push(`/edit/history?${params.toString()}`);
   };
 
+  if (id) {
+    return (
+      <p className="my-4 text-sm">
+        Only one change.{' '}
+        <Link href="/edit/history" className="underline underline-offset-4">
+          Show everything
+        </Link>
+      </p>
+    );
+  }
   return (
     <div className="my-4 flex flex-wrap items-end gap-4 text-sm">
       <Select
