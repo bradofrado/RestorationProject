@@ -22,6 +22,10 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 - `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`
 - `pnpm test:integration`: requests to the API against a separate test database (`tests/integration/README.md`)
 
+## Trying it signed in
+
+The Clerk keys in `.env` are for a development instance. You may add users to it, such as the sample accounts under "Signing in" in `README.md`. Do not make a temporary Clerk instance. Never add users to a production instance (`sk_live_`).
+
 ## Before you finish
 
 Run lint, typecheck and both test commands. Any new or changed procedure, route or tool needs integration tests: what should happen, who is refused, and that a refusal writes nothing.
