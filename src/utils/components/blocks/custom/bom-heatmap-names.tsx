@@ -3,6 +3,7 @@
 import { XIcon } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import Button from '../../base/buttons/button';
+import { SelectDropdown } from '../../base/select-dropdown';
 import bomData from './bom-names.json';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -12,6 +13,13 @@ import bomData from './bom-names.json';
 type Category = 'prophet' | 'king' | 'villain' | 'minor';
 type SortMode = 'total' | 'span' | 'name' | 'first';
 type ActiveCategory = Category | 'all';
+
+const SORT_MODES: { id: SortMode; name: string }[] = [
+  { id: 'total', name: 'Total mentions' },
+  { id: 'span', name: 'Book span' },
+  { id: 'name', name: 'Name (A–Z)' },
+  { id: 'first', name: 'First mention' },
+];
 
 interface Mention {
   book: string;
@@ -443,17 +451,16 @@ export default function BomHeatmap({
 
         {/* Sort */}
         <div className="ml-auto flex items-center gap-2 font-sans">
-          <label className="text-xs text-stone-400">Sort by</label>
-          <select
+          <span aria-hidden className="text-xs text-stone-400">
+            Sort by
+          </span>
+          <SelectDropdown
+            label="Sort by"
             value={sortMode}
-            onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs text-stone-600 focus:outline-none"
-          >
-            <option value="total">Total mentions</option>
-            <option value="span">Book span</option>
-            <option value="name">Name (A–Z)</option>
-            <option value="first">First mention</option>
-          </select>
+            items={SORT_MODES}
+            onChange={setSortMode}
+            className="px-2 py-1 text-xs"
+          />
         </div>
       </div>
 

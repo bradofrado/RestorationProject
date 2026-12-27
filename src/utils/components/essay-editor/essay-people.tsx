@@ -9,12 +9,13 @@ import {
   INVITE_ROLES,
 } from '~/utils/essay-access';
 import Button from '../base/buttons/button';
+import { SelectDropdown } from '../base/select-dropdown';
 import { describeError } from './describe-error';
 
 type People = RouterOutputs['essayPeople']['list'];
 
-const selectClass =
-  'rounded-md border border-gray-300 py-1.5 pl-3 pr-8 text-sm font-normal';
+const getRoleItems = <T extends EssayRole>(roles: readonly T[]) =>
+  roles.map((id) => ({ id, name: ESSAY_ROLE_NAMES[id] }));
 
 /** Where owners decide who can open an essay */
 export const EssayPeople = ({ pageId }: { pageId: string }) => {
@@ -139,19 +140,13 @@ const MemberItem = ({
       <span className="text-grey">{email}</span>
     </span>
     <span className="flex items-center gap-2">
-      <select
-        aria-label={`Role of ${name} in this essay`}
-        className={selectClass}
+      <SelectDropdown
+        label={`Role of ${name} in this essay`}
         disabled={isBusy}
         value={role}
-        onChange={(e) => onChangeRole(e.target.value as EssayRole)}
-      >
-        {ESSAY_ROLES.map((role) => (
-          <option key={role} value={role}>
-            {ESSAY_ROLE_NAMES[role]}
-          </option>
-        ))}
-      </select>
+        items={getRoleItems(ESSAY_ROLES)}
+        onChange={onChangeRole}
+      />
       <Button
         mode="secondary"
         disabled={isBusy}
@@ -208,20 +203,17 @@ const InviteForm = ({ isBusy, onInvite }: InviteFormProps) => {
             className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm font-normal"
           />
         </label>
-        <label>
-          As
-          <select
-            className={`mt-1 block ${selectClass}`}
+        <div>
+          <span aria-hidden className="mb-1 block">
+            As
+          </span>
+          <SelectDropdown
+            label="Invite as"
             value={role}
-            onChange={(e) => setRole(e.target.value as typeof role)}
-          >
-            {INVITE_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {ESSAY_ROLE_NAMES[role]}
-              </option>
-            ))}
-          </select>
-        </label>
+            items={getRoleItems(INVITE_ROLES)}
+            onChange={setRole}
+          />
+        </div>
         <Button type="submit" disabled={isBusy}>
           Create link
         </Button>

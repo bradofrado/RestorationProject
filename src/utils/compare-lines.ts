@@ -6,8 +6,14 @@ export interface LineChange {
 /** Above this, finding the smallest difference would take too long */
 const MAX_COMPARISONS = 4_000_000;
 
-/** The changed lines, with what was removed next to what came in its place */
-export const compareLines = (before: string[], after: string[]) => {
+export interface Run {
+  isSame: boolean;
+  before: string[];
+  after: string[];
+}
+
+/** Splits two lists into runs that stayed the same and runs that changed */
+export const compareItems = (before: string[], after: string[]): Run[] => {
   let start = 0;
   while (start < before.length && before[start] === after[start]) start++;
   let end = 0;
@@ -20,30 +26,37 @@ export const compareLines = (before: string[], after: string[]) => {
   const from = before.slice(start, before.length - end);
   const to = after.slice(start, after.length - end);
 
-  const changes: LineChange[] = [];
-  let removed: string[] = [];
-  let added: string[] = [];
-  const flush = () => {
-    for (let i = 0; i < Math.max(removed.length, added.length); i++) {
-      changes.push({ before: removed[i] ?? null, after: added[i] ?? null });
+  const runs: Run[] = [];
+  const add = (isSame: boolean, removed: string[], added: string[]) => {
+    if (!removed.length && !added.length) return;
+    const last = runs[runs.length - 1];
+    if (last?.isSame === isSame) {
+      last.before.push(...removed);
+      last.after.push(...added);
+    } else {
+      runs.push({ isSame, before: [...removed], after: [...added] });
     }
-    removed = [];
-    added = [];
+  };
+  const addEnd = () => {
+    const same = before.slice(before.length - end);
+    add(true, same, same);
+    return runs;
   };
 
+  const same = before.slice(0, start);
+  add(true, same, same);
   if (from.length * to.length > MAX_COMPARISONS) {
-    [removed, added] = [from, to];
-    flush();
-    return changes;
+    add(false, from, to);
+    return addEnd();
   }
 
-  // How many lines from i and j on stay the same
+  // How many items from i and j on stay the same
   const width = to.length + 1;
-  const same = new Uint32Array((from.length + 1) * width);
-  const at = (i: number, j: number) => same[i * width + j] ?? 0;
+  const counts = new Uint32Array((from.length + 1) * width);
+  const at = (i: number, j: number) => counts[i * width + j] ?? 0;
   for (let i = from.length - 1; i >= 0; i--) {
     for (let j = to.length - 1; j >= 0; j--) {
-      same[i * width + j] =
+      counts[i * width + j] =
         from[i] === to[j]
           ? at(i + 1, j + 1) + 1
           : Math.max(at(i + 1, j), at(i, j + 1));
@@ -53,19 +66,36 @@ export const compareLines = (before: string[], after: string[]) => {
   let i = 0;
   let j = 0;
   while (i < from.length || j < to.length) {
-    if (i < from.length && j < to.length && from[i] === to[j]) {
-      flush();
+    const removed = from[i] ?? '';
+    const added = to[j] ?? '';
+    if (i < from.length && j < to.length && removed === added) {
+      add(true, [removed], [added]);
       i++;
       j++;
     } else if (
       j >= to.length ||
       (i < from.length && at(i + 1, j) >= at(i, j + 1))
     ) {
-      removed.push(from[i++] ?? '');
+      add(false, [removed], []);
+      i++;
     } else {
-      added.push(to[j++] ?? '');
+      add(false, [], [added]);
+      j++;
     }
   }
-  flush();
-  return changes;
+  return addEnd();
 };
+
+/** The changed lines, with what was removed next to what came in its place */
+export const compareLines = (before: string[], after: string[]) =>
+  compareItems(before, after).flatMap((run): LineChange[] =>
+    run.isSame
+      ? []
+      : Array.from(
+          { length: Math.max(run.before.length, run.after.length) },
+          (_, i) => ({
+            before: run.before[i] ?? null,
+            after: run.after[i] ?? null,
+          })
+        )
+  );

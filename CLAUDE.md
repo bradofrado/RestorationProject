@@ -13,6 +13,7 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 - Never log passwords, tokens, emails or whole documents.
 - Accept only http and https links. Never render stored text as HTML.
 - Essays are BlockNote documents, described in `docs/essay-editor`. Public pages must not load BlockNote.
+- Never use the native `<select>`. Use `SelectDropdown` or `Dropdown` from `src/utils/components/base`.
 - Use `zod` in the app and `zod4` only in `src/server/mcp`, which holds the tools that Claude uses at `/mcp`.
 
 ## Commands
@@ -24,3 +25,5 @@ Next.js 15 (App Router), React 18, tRPC, Prisma on Postgres, Tailwind 3.
 ## Before you finish
 
 Run lint, typecheck and both test commands. Any new or changed procedure, route or tool needs integration tests: what should happen, who is refused, and that a refusal writes nothing.
+
+Put every screenshot you take to check a change in its pull request as evidence, with `gh pr create --attach '<file>#<alt text>'` or `gh pr edit --attach`. Do not commit the images. The repository is public, so only show made-up data, never real emails or unpublished drafts.

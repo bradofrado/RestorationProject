@@ -21,6 +21,17 @@ const config = {
   plugins: ['@typescript-eslint'],
   extends: ['next/core-web-vitals', 'plugin:@typescript-eslint/recommended'],
   rules: {
+    'react/forbid-elements': [
+      'error',
+      {
+        forbid: [
+          {
+            element: 'select',
+            message: 'Use SelectDropdown from base/select-dropdown.',
+          },
+        ],
+      },
+    ],
     '@typescript-eslint/consistent-type-imports': [
       'warn',
       {

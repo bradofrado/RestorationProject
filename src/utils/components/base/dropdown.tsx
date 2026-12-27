@@ -21,6 +21,9 @@ interface DropdownProps<T> extends PropsWithChildren {
   chevron?: boolean;
   onChange?: ItemAction<T>;
   anchor?: MenuItemsProps['anchor'];
+  disabled?: boolean;
+  /** Read out before the value, for a button that only shows the value */
+  label?: string;
 }
 
 const Dropdown = <T,>({
@@ -31,6 +34,8 @@ const Dropdown = <T,>({
   chevron = true,
   className = 'inline-flex items-center w-full justify-center rounded-md bg-white shadow-sm px-3 py-1.5 border text-sm text-gray-900 focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-opacity-75',
   anchor,
+  disabled,
+  label,
 }: DropdownProps<T>) => {
   const [value, setValue] = useState<DropdownItem<T> | undefined>(
     items.find((x) => x.id == initialValue)
@@ -53,7 +58,8 @@ const Dropdown = <T,>({
     <>
       <Menu as="div" className="relative inline-block text-left">
         <div>
-          <MenuButton className={className}>
+          <MenuButton className={className} disabled={disabled}>
+            {label && <span className="sr-only">{label}: </span>}
             {initialValue && value ? value?.name : children}{' '}
             {chevron && (
               <ChevronDown className="-mr-1 ml-2 h-4 w-4" aria-hidden="true" />
@@ -78,6 +84,7 @@ const Dropdown = <T,>({
                 <MenuItem key={i}>
                   {({ active }) => (
                     <button
+                      type="button"
                       data-testid={`dropdown-item-${String(item.id)}`}
                       className={`${
                         active ? 'bg-primary text-white' : 'text-gray-900'
