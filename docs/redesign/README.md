@@ -68,14 +68,14 @@ Set `primary.DEFAULT` to `ink`, `primary.light` to `bar`, and `primary.dark` to 
 
 **Type.** Load both with `next/font/google` in the root layout and expose them as CSS variables.
 
-| Role            | Font                      | Size and line height                                                |
-| --------------- | ------------------------- | ------------------------------------------------------------------- |
-| Page title      | Libre Caslon Text 400     | `clamp(38px, 5vw, 60px)` / 1.1 (home: up to 64px, timeline: 34px)   |
-| Section heading | Libre Caslon Text 400     | 36px on home, 28px in essays (level 1: 36px to 42px, level 3: 22px) |
-| Year heading    | Libre Caslon Text 400     | 48px / 1.1                                                          |
-| Essay paragraph | Public Sans 400           | 16px / 1.7                                                          |
-| Event text      | Libre Caslon Text 400     | 19px / 1.6 on the timeline. In essays, Public Sans 16px / 1.6       |
-| Interface text  | Public Sans 400, 500, 600 | 15px to 18px                                                        |
+| Role            | Font                      | Size and line height                                                              |
+| --------------- | ------------------------- | --------------------------------------------------------------------------------- |
+| Page title      | Libre Caslon Text 400     | `clamp(38px, 5vw, 60px)` / 1.1 (home: up to 64px, timeline: 34px)                 |
+| Section heading | Libre Caslon Text 400     | 36px on home, 28px in essays (level 1: 36px to 42px, level 3: 22px, others: 20px) |
+| Year heading    | Libre Caslon Text 400     | 48px / 1.1                                                                        |
+| Essay paragraph | Public Sans 400           | 18px / 1.7                                                                        |
+| Event text      | Libre Caslon Text 400     | 19px / 1.6 on the timeline. In essays, Public Sans 18px / 1.6                     |
+| Interface text  | Public Sans 400, 500, 600 | 15px to 18px                                                                      |
 
 Use `font-variant-numeric: tabular-nums` for counts. Corners are square, and there are no shadows.
 

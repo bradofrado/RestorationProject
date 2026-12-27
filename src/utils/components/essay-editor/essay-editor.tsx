@@ -100,7 +100,7 @@ const editorClass = [
   '[&_.bn-editor]:leading-[1.7] [&_.bn-editor]:text-ink',
   '[&_.bn-editor]:!outline-none',
   '[&_[data-content-type=heading]]:font-serif',
-  '[&_[data-content-type=heading]]:!text-[18px]',
+  '[&_[data-content-type=heading]]:!text-xl',
   '[&_[data-content-type=heading]]:!leading-tight',
   '[&_[data-content-type=heading]_*]:!font-normal',
   // Headers have no level attribute when they use the default, level 1

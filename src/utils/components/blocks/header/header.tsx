@@ -15,7 +15,7 @@ export const HeaderSettingsSchema = SettingsComponentSettingsSchema.extend({
 const getSize = (level: number) => {
   if (level <= 1) return 'text-[clamp(36px,4vw,42px)]';
   if (level === 2) return 'text-[28px]';
-  return level === 3 ? 'text-[22px]' : 'text-lg';
+  return level === 3 ? 'text-[22px]' : 'text-xl';
 };
 
 /** A header of a published essay */

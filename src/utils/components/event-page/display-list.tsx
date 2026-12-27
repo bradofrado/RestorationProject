@@ -87,7 +87,7 @@ export const QuoteCard = ({
     className="flex min-w-0 flex-1 flex-col gap-4 bg-tint p-7"
     style={style}
   >
-    <blockquote className="text-base leading-[1.6] [overflow-wrap:anywhere]">
+    <blockquote className="text-lg leading-[1.6] [overflow-wrap:anywhere]">
       {children}
       <Citations links={links} />
     </blockquote>
