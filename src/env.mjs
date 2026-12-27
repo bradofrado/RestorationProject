@@ -11,6 +11,8 @@ const server = z.object({
     process.env.NODE_ENV === 'production'
       ? z.string().min(1)
       : z.string().optional(),
+  // The exact public address of the MCP server. Without it, /mcp is off.
+  MCP_RESOURCE_URL: z.string().url().optional(),
 });
 
 /**
@@ -33,6 +35,8 @@ const client = z.object({
 const processEnv = {
   NODE_ENV: process.env.NODE_ENV,
   CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
+  // Hosting settings can hold an empty value
+  MCP_RESOURCE_URL: process.env.MCP_RESOURCE_URL || undefined,
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
 };

@@ -12,4 +12,5 @@ export const TEST_ENV = {
   CLERK_SECRET_KEY: '',
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: '',
   BLOB_READ_WRITE_TOKEN: '',
+  MCP_RESOURCE_URL: 'https://witnesses.test/mcp',
 };

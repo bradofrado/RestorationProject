@@ -15,17 +15,12 @@
  * These allow you to access things when processing a request, like the database, who is signed in, etc.
  */
 import { getAccount } from '~/server/auth';
-import { env } from '~/env.mjs';
 
 type CreateContextOptions = {
   viewer: User | null;
   /** Why someone who signed in has no account */
   refusal?: string;
 };
-
-const loggerDAO = new PrismaLoggerDAO(prisma);
-const logger =
-  env.NODE_ENV == 'production' ? new MainLogger(loggerDAO) : new EmptyLogger();
 
 /**
  * This helper generates the "internals" for a tRPC context. If you need to use it, you can export
@@ -71,9 +66,8 @@ import { ZodError } from 'zod';
 import { prisma } from '../db';
 import { type User, type UserRole } from '~/utils/types/auth';
 import { isNotRole } from '~/utils/utils';
-import { PrismaLoggerDAO } from '../dao/LogDAO';
+import { logger } from '../logger';
 import { ServiceError } from '../services/error';
-import { EmptyLogger, MainLogger } from './logs';
 
 const t = initTRPC.context<typeof createTRPCContext>().create({
   transformer: superjson,
