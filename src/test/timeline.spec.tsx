@@ -312,15 +312,27 @@ describe('<TimelineView/>', () => {
       expect(events().scrollTop).toBe(2 * YEAR_HEIGHT + 30);
     });
 
-    it('can be copied', async () => {
+    it('is copied by clicking the date, which a toast confirms', async () => {
       const user = renderTimeline();
-      await user.click(button('Copy link to the event of September 22, 1827'));
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      await user.click(button('September 22, 1827 (copy link)'));
       expect(await navigator.clipboard.readText()).toBe(
         `http://localhost/timeline?event=${plates.id}`
       );
-      expect(
-        button('Copied to the event of September 22, 1827')
-      ).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Copied link');
+      await waitFor(
+        () => expect(screen.getByRole('status')).toBeEmptyDOMElement(),
+        { timeout: 4500 }
+      );
+    });
+
+    it('says so when it cannot be copied', async () => {
+      const user = renderTimeline();
+      jest
+        .spyOn(navigator.clipboard, 'writeText')
+        .mockRejectedValueOnce(new Error('Not allowed'));
+      await user.click(button('September 22, 1827 (copy link)'));
+      expect(await screen.findByText('Could not copy the link')).toBeVisible();
     });
   });
 

@@ -22,6 +22,7 @@ import { describeError, getErrorCode } from './describe-error';
 import { DetailsForm } from './details-form';
 import { type ReplaceDocument } from './essay-editor';
 import { EssayPeople } from './essay-people';
+import { EssaySection } from './essay-section';
 import { useAutosave } from './use-autosave';
 import { isFillingIn, useNewerDrafts } from './use-newer-drafts';
 
@@ -217,21 +218,11 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
     <>
       <h1 className="font-serif text-3xl">{page.title}</h1>
       {canManage && (
-        <details className="mt-3 rounded-md border border-rule p-3">
-          <summary className="cursor-pointer text-sm font-medium">
-            People who can open this essay
-          </summary>
-          <div className="mt-3">
+        <div className="my-3 flex flex-col gap-3">
+          <EssaySection title="People who can open this essay">
             <EssayPeople pageId={pageId} />
-          </div>
-        </details>
-      )}
-      {canManage && (
-        <details className="my-3 rounded-md border border-rule p-3">
-          <summary className="cursor-pointer text-sm font-medium">
-            Title, description and address
-          </summary>
-          <div className="mt-3">
+          </EssaySection>
+          <EssaySection title="Title, description and address">
             <DetailsForm
               initial={page}
               label="Save details"
@@ -256,8 +247,8 @@ const DraftEditor = ({ draft, categories, onReload }: DraftEditorProps) => {
             >
               Delete essay
             </Button>
-          </div>
-        </details>
+          </EssaySection>
+        </div>
       )}
       <div
         data-essay-bar

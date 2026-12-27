@@ -1,15 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 import { type TimelineOverview } from '~/server/dao/timelineDAO';
 import { getChartYears, getYearRange, LAST_CHART_YEAR } from '~/utils/events';
-import { getPageUrl } from '~/utils/get-page-url';
+import { getEventUrl, getPageUrl } from '~/utils/get-page-url';
 import {
   type ChartYear,
   getOpening,
   toChartYear,
 } from '~/utils/timeline-opening';
+import { useToast } from '../base/toast';
 import { useQueryState } from '../hooks/query-state';
 import { Band } from '../public/band';
 import { FilterList } from '../public/filter-list';
@@ -83,10 +84,33 @@ export const TimelineView = ({
     });
   const selected = years.find((year) => String(year) === activeYear) ?? target;
 
+  const { toast, showToast } = useToast();
+  const onCopyLink = useCallback(
+    async (eventId: number) => {
+      try {
+        await navigator.clipboard.writeText(
+          new URL(getEventUrl(eventId), window.location.origin).href
+        );
+        showToast('Copied link');
+      } catch {
+        showToast('Could not copy the link');
+      }
+    },
+    [showToast]
+  );
+
   // Stays the same while scrolling, so that the events are not drawn again
   const list = useMemo(
-    () => ({ containerRef, topicId, linkedId, startId, laterLabel, onLoaded }),
-    [containerRef, topicId, linkedId, startId, laterLabel, onLoaded]
+    () => ({
+      containerRef,
+      topicId,
+      linkedId,
+      startId,
+      laterLabel,
+      onLoaded,
+      onCopyLink: (id: number) => void onCopyLink(id),
+    }),
+    [containerRef, topicId, linkedId, startId, laterLabel, onLoaded, onCopyLink]
   );
 
   if (!range) {
@@ -196,6 +220,7 @@ export const TimelineView = ({
           </div>
         </div>
       </Band>
+      {toast}
     </>
   );
 };

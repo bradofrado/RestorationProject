@@ -10,7 +10,6 @@ import {
   useState,
 } from 'react';
 import { countLabel, type PublicEvent } from '~/utils/events';
-import { getEventUrl } from '~/utils/get-page-url';
 import { type ChartYear, toChartYear } from '~/utils/timeline-opening';
 
 interface TimelineList {
@@ -24,6 +23,7 @@ interface TimelineList {
   /** The heading of the years that share the last bar */
   laterLabel: string;
   onLoaded: () => void;
+  onCopyLink: (eventId: number) => void;
 }
 
 /** What the timeline knows about its list, which the server sends on its own */
@@ -64,8 +64,15 @@ export const TimelineEvents = ({
 }: TimelineEventsProps) => {
   const list = useContext(TimelineListContext);
   if (!list) throw new Error('TimelineEvents needs a TimelineView around it');
-  const { containerRef, topicId, linkedId, startId, laterLabel, onLoaded } =
-    list;
+  const {
+    containerRef,
+    topicId,
+    linkedId,
+    startId,
+    laterLabel,
+    onLoaded,
+    onCopyLink,
+  } = list;
   const [isOpen, setIsOpen] = useState(isPartial);
   const startTop = useRef<number>();
 
@@ -141,6 +148,7 @@ export const TimelineEvents = ({
               event={event}
               isLinked={event.id === linkedId}
               isHidden={hidden.has(event.id)}
+              onCopyLink={onCopyLink}
             />
           ))}
         </section>
@@ -149,39 +157,19 @@ export const TimelineEvents = ({
   );
 };
 
-const CopyLink = ({ event }: { event: PublicEvent }) => {
-  const [label, setLabel] = useState('Copy link');
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        new URL(getEventUrl(event.id), window.location.origin).href
-      );
-      setLabel('Copied');
-    } catch {
-      setLabel('Could not copy');
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={() => void copy()}
-      className="min-h-[44px] self-start text-[15px] text-grey underline underline-offset-[3px] hover:text-red"
-    >
-      <span aria-live="polite">{label}</span>
-      <span className="sr-only"> to the event of {event.date}</span>
-    </button>
-  );
-};
-
 interface TimelineEventProps {
   event: PublicEvent;
   isLinked: boolean;
   isHidden: boolean;
+  onCopyLink: (eventId: number) => void;
 }
 
-const TimelineEvent = ({ event, isLinked, isHidden }: TimelineEventProps) => (
+const TimelineEvent = ({
+  event,
+  isLinked,
+  isHidden,
+  onCopyLink,
+}: TimelineEventProps) => (
   <article
     data-testid="timeline-event"
     data-event={event.id}
@@ -193,11 +181,19 @@ const TimelineEvent = ({ event, isLinked, isHidden }: TimelineEventProps) => (
     }`}
   >
     <div className="flex flex-[1_1_170px] flex-col gap-1">
-      <p className="font-semibold text-red">{event.date}</p>
+      {/* The padding makes it easier to tap, without taking more room */}
+      <button
+        type="button"
+        title="Copy link"
+        onClick={() => onCopyLink(event.id)}
+        className="-my-2.5 self-start py-2.5 text-left font-semibold text-red underline-offset-4 hover:text-red-dark hover:underline"
+      >
+        {event.date}
+        <span className="sr-only"> (copy link)</span>
+      </button>
       <p className="text-[15px] leading-tight text-grey">
         {event.topics.map(({ name }) => name).join(', ')}
       </p>
-      <CopyLink event={event} />
     </div>
     <div className="flex min-w-0 flex-[999_1_300px] flex-col gap-3.5">
       <p className="max-w-[660px] whitespace-pre-line text-pretty font-serif text-[19px] leading-[1.6] [overflow-wrap:anywhere]">
