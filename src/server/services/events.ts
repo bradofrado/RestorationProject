@@ -26,6 +26,7 @@ import {
   type PrismaTimelineItem,
   TimelineItemArgs,
 } from '~/utils/types/timeline';
+import { isTypoFix } from '~/utils/typo-fix';
 import { type Actor, mustSuggest, requireEditor } from './actor';
 import { ServiceError } from './error';
 
@@ -181,7 +182,7 @@ const checkQuotes = (
   if (isClaimChanged && !quotes.length) {
     throw new ServiceError(
       'BAD_REQUEST',
-      'A changed date or text needs a quote from one of the links that supports it',
+      'A changed date or text needs a quote from one of the links that supports it. Only fixing typos does not: letters, capitals and punctuation, and not other words or numbers',
       ['quotes']
     );
   }
@@ -369,7 +370,9 @@ export const changeEvent = async (
   if (isDateChanged || isEndDateChanged) checkDates(dates);
 
   const oldLinks = parseLinks(stored.links);
-  const isTextChanged = rest.text !== undefined && rest.text !== stored.text;
+  // Fixing a typo does not change what the event says
+  const isTextChanged =
+    rest.text !== undefined && !isTypoFix(stored.text, rest.text);
   checkQuotes(actor, quotes, {
     links: links ?? oldLinks,
     oldLinks,

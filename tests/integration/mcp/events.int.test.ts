@@ -316,6 +316,40 @@ describe('update_events', () => {
     });
   });
 
+  test('fixing a typo needs no quote', async () => {
+    const { id } = await seedEvent({ text: 'Joseph obtians teh plates' });
+    const text = 'Joseph obtains the plates.';
+    const answer = await ask('update_events', {
+      events: [{ id, version: 0, text }],
+      reason: 'Typos',
+    });
+    expect(answer.status).toBe('applied');
+    expect((await readEvent(id)).text).toBe(text);
+    expect(revalidated).toContain('/timeline');
+  });
+
+  test.each([
+    ['another date', { date: '1827-09' }],
+    ['another number', { text: 'Joseph obtains the plates in 1828' }],
+    ['another word', { text: 'Joseph obtains two plates in 1827' }],
+    ['another link', { links: [{ link }] }],
+  ])('a typo fix with %s needs a quote', async (_, fields) => {
+    const { id } = await seedEvent({
+      text: 'Joseph obtians the plates in 1827',
+    });
+    const event = {
+      id,
+      version: 0,
+      text: 'Joseph obtains the plates in 1827',
+      ...fields,
+    };
+    expect(
+      await expectNoChange(() =>
+        refusal('update_events', { events: [event], reason })
+      )
+    ).toContain('needs a quote');
+  });
+
   test('the quote has to be from a link of the event', async () => {
     const { id } = await seedEvent();
     const event = { id, version: 0, text: 'A', quotes: [{ link, quote }] };

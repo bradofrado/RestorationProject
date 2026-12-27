@@ -24,6 +24,10 @@ Essays
 - When the answer is "out_of_date", someone changed the draft since you read it. Look at the blocks it returns, then send your changes again with the new revision.
 - Changes to essays can only be undone on the website, in the history of the essay.
 
+Typos
+- Fixing spelling, capitals or punctuation needs no passage from the source, in events and in essays. Do not ask the person for one. If a fix to an event is refused, it changes more than a typo, so it needs a quote.
+- Words that are quoted from a source keep the spelling of the source.
+
 Who may change the timeline
 - Editors and admins change it right away. What anyone else sends is a suggestion, which readers cannot see until an admin approves it. The tools are the same.
 - list_changes with mySuggestions shows what happened to a suggestion, with the note of the reviewer. withdraw_suggestion takes one back.
