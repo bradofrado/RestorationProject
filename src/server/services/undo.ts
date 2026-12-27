@@ -217,6 +217,40 @@ const putBack = async (
   }
 };
 
+/** Claude only undoes what its person did to the timeline */
+const checkMayUndo = (actor: Actor, change: ChangeWithEntries) => {
+  requireEditor(actor);
+  if (actor.via !== 'MCP') return;
+  if (change.authorId !== actor.userId) {
+    throw new ServiceError(
+      'UNAUTHORIZED',
+      'Someone else made this change, so it can only be undone on the website'
+    );
+  }
+  // Undoing the deletion of an essay would show it to readers again
+  if (change.entries.some((x) => !['event', 'topic'].includes(x.entityType))) {
+    throw new ServiceError(
+      'UNAUTHORIZED',
+      'Changes to essays can only be undone on the website'
+    );
+  }
+};
+
+/** Refuses changes that this person may not undo */
+export const findUndoableChange = async (
+  db: Db,
+  actor: Actor,
+  changeId: string
+) => {
+  requireEditor(actor);
+  const change = await findChange(db, changeId);
+  if (!change) {
+    throw new ServiceError('NOT_FOUND', 'This change does not exist');
+  }
+  checkMayUndo(actor, change);
+  return change;
+};
+
 const PREFIXES = { undo: 'undid: ', redo: 'redid: ' };
 const withoutPrefix = (summary: string) =>
   summary.replace(/^(undid|redid): /, '');
@@ -229,19 +263,18 @@ export const undoChange = async ({
   db,
   actor,
   changeId,
+  reason,
 }: {
   db: Db;
   actor: Actor;
   changeId: string;
+  reason?: string;
 }) => {
   requireEditor(actor);
   return await inTransaction(db, async (tx) => {
     // So that two people cannot undo it at the same time
     await tx.$queryRaw`SELECT 1 FROM "Change" WHERE "id" = ${changeId} FOR UPDATE`;
-    const change = await findChange(tx, changeId);
-    if (!change) {
-      throw new ServiceError('NOT_FOUND', 'This change does not exist');
-    }
+    const change = await findUndoableChange(tx, actor, changeId);
 
     const action = change.action === 'undo' ? 'redo' : 'undo';
     const pageIds = change.entries
@@ -261,6 +294,7 @@ export const undoChange = async ({
       {
         db: tx,
         action,
+        reason,
         undoesId: change.id,
         summarize: () => `${PREFIXES[action]}${withoutPrefix(change.summary)}`,
       },

@@ -7,7 +7,13 @@ import { revalidated } from './revalidated';
 
 vi.mock('@clerk/nextjs/server', async () => {
   const { fakeClerk } = await import('./fake-clerk');
-  return { auth: fakeClerk.auth, currentUser: fakeClerk.currentUser };
+  const { tokenVerifier } = await import('./tokens');
+  return {
+    auth: fakeClerk.auth,
+    currentUser: fakeClerk.currentUser,
+    clerkClient: () =>
+      Promise.resolve({ ...fakeClerk.client, ...tokenVerifier }),
+  };
 });
 
 vi.mock('next/cache', async () => {

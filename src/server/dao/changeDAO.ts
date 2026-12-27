@@ -17,7 +17,7 @@ const ENTITY_TYPES: Record<NonNullable<HistoryFilter['type']>, EntityType[]> = {
 /** Newest first. The copies are left out, because essays are long. */
 export const getChanges = async ({
   db,
-  filter: { authorId, via, type, itemId },
+  filter: { id, authorId, via, type, itemId },
   cursor,
 }: {
   db: Db;
@@ -25,6 +25,7 @@ export const getChanges = async ({
   cursor?: string;
 }) => {
   const where: Prisma.ChangeWhereInput = {
+    id,
     status: 'APPLIED',
     authorId,
     via,
@@ -76,6 +77,7 @@ export const getChange = async ({ db, id }: { db: Db; id: string }) => {
         id: entry.id,
         itemId: entry.entityId ?? '',
         type: entity.type,
+        isNew: entity.before === null,
         title: getTitle(entity, entry.entityId ?? '', names.essays),
         rows: describeEntity(entity, names),
         /** The sides that hold the text of an essay, which can be restored */
@@ -112,6 +114,71 @@ const getVersions = (entity: ReturnType<typeof parseEntity>) => {
     default:
       return [];
   }
+};
+
+/**
+ * For Claude, newest first: what happened to events and topics, or everything
+ * that this person sent for review.
+ */
+export const getTimelineChanges = async ({
+  db,
+  viewerId,
+  isOwnSuggestions,
+  eventId,
+  limit,
+  cursor,
+}: {
+  db: Db;
+  viewerId: string;
+  isOwnSuggestions: boolean;
+  eventId?: number;
+  limit: number;
+  cursor?: string;
+}) => {
+  const changes = await db.change.findMany({
+    where: {
+      ...(isOwnSuggestions
+        ? {
+            authorId: viewerId,
+            // An approved suggestion is applied, and has a reviewer
+            OR: [{ status: { not: 'APPLIED' } }, { reviewerId: { not: null } }],
+          }
+        : { status: 'APPLIED' }),
+      entries: {
+        some:
+          eventId === undefined
+            ? { entityType: { in: ['event', 'topic'] } }
+            : { entityType: 'event', entityId: String(eventId) },
+      },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
+    ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+    select: {
+      id: true,
+      status: true,
+      summary: true,
+      reason: true,
+      reviewNote: true,
+      authorId: true,
+      authorName: true,
+      via: true,
+      clientName: true,
+      createdAt: true,
+      undoneBy: { select: { id: true } },
+      entries: {
+        where: { entityType: 'event', entityId: { not: null } },
+        select: { entityId: true },
+        orderBy: { seq: 'asc' },
+      },
+    },
+  });
+  const shown = changes.slice(0, limit);
+  return {
+    changes: shown,
+    nextCursor:
+      changes.length > limit ? shown[shown.length - 1]?.id : undefined,
+  };
 };
 
 /** Everyone who changed something */

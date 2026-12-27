@@ -4,7 +4,7 @@ import { saveEssayDraft } from '~/server/services/essays';
 import { createDocument, readEssays } from './essays';
 import { readTimeline } from './events';
 
-/** Until there is an MCP server, only a service can act for Claude */
+/** Claude has no tools for essays yet, so only a service can act for it */
 export const claude: Actor = {
   userId: 'test-edit',
   name: 'Test edit',

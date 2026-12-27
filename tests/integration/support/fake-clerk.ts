@@ -76,9 +76,24 @@ class FakeClerk {
     return Promise.resolve(this.users.find((user) => user.id === id) ?? null);
   };
 
-  /** The part of Clerk's backend API that the import uses */
+  /** The apps that people sign in to with OAuth */
+  oauthApps = [{ clientId: 'claude-client', name: 'Claude' }];
+
+  /** The part of Clerk's backend API that the site and the import use */
   client = {
+    oauthApplications: {
+      list: ({ nameQuery }: { nameQuery: string }) => {
+        const data = this.oauthApps.filter((x) => x.clientId === nameQuery);
+        return Promise.resolve({ data, totalCount: data.length });
+      },
+    },
     users: {
+      getUser: (id: string) => {
+        this.lookups++;
+        const user = this.users.find((user) => user.id === id);
+        if (!user) throw createError(404, 'not found');
+        return Promise.resolve(user);
+      },
       getUserList: ({
         externalId,
         emailAddress,

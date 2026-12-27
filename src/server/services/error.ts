@@ -8,7 +8,12 @@ type ServiceErrorCode =
 
 /** A request that a service refuses. The message is safe to show to anyone. */
 export class ServiceError extends Error {
-  constructor(readonly code: ServiceErrorCode, message: string) {
+  constructor(
+    readonly code: ServiceErrorCode,
+    message: string,
+    /** Where it is wrong, such as `events`, `2`, `links` */
+    readonly path: (string | number)[] = []
+  ) {
     super(message);
     this.name = 'ServiceError';
   }

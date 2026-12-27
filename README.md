@@ -84,6 +84,20 @@ The first lines it prints name the database and the kind of Clerk instance, so c
 - It can run again, and skips accounts that are already in Clerk. Run it once more right before the switch, for people who signed up in between.
 - Someone who signs in with the email of an editor or admin that was not imported is refused, and told to contact the owner.
 
+### **Claude (MCP server)**
+
+Admins can connect Claude to `/mcp` to find, add, change and delete timeline events. The code is in `src/server/mcp`: the tools call the same services as the website, and `guide.ts` is what Claude is told about the site. Everything it changes is in the history at `/edit/history`, and can be undone there.
+
+It is off until `MCP_RESOURCE_URL` is set to the exact address that people connect to, such as `https://witnessesoftherestoration.com/mcp`. Clerk only accepts tokens that were issued for that address. In the Clerk dashboard:
+
+1. Add the MCP server with the same address.
+2. Allow public clients (Client ID Metadata Documents).
+3. Turn on **Include Audience**. Without it, every token is refused.
+
+Then add the address as a custom connector in Claude, or run `claude mcp add --transport http witnesses https://witnessesoftherestoration.com/mcp` and sign in with `/mcp` in Claude Code.
+
+To try it locally, set `MCP_RESOURCE_URL="http://localhost:3000/mcp"` and use Claude Code, because Claude on the web cannot reach your computer.
+
 ### **Stack**
 
 This app was made using the [T3 Stack](https://create.t3.gg/) (Next.js typescript, tailwind css, TRPC, and prisma sqlite).
