@@ -11,6 +11,7 @@ export const describeError = (error: unknown) => {
     case 'UNAUTHORIZED':
       return 'Sign in again in another tab, then try again';
     case 'BAD_REQUEST':
+    case 'FORBIDDEN':
       return (error as Error).message;
     case 'NOT_FOUND':
       return 'This essay was deleted';

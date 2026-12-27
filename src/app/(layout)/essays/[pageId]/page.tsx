@@ -6,7 +6,7 @@ import { getCategories } from '~/server/dao/categoriesDAO';
 import { findEssay } from '~/server/dao/essayDAO';
 import { getPages } from '~/server/dao/pageDAO';
 import { prisma } from '~/server/db';
-import { canEdit } from '~/utils/can-edit';
+import { websiteActor } from '~/server/services/actor';
 import { RenderDocument } from '~/utils/components/event-page/render-document';
 import { RenderPage } from '~/utils/components/event-page/render-page';
 
@@ -16,9 +16,10 @@ interface EssayPageProps {
 }
 
 const loadEssay = cache(async (url: string, isPreview: boolean) => {
-  const isEditor = canEdit(await getViewer());
+  const user = await getViewer();
+  const viewer = user && websiteActor(user);
   return (
-    (await findEssay({ db: prisma, url, isEditor, isPreview })) ?? notFound()
+    (await findEssay({ db: prisma, url, viewer, isPreview })) ?? notFound()
   );
 });
 

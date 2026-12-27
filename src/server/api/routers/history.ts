@@ -9,33 +9,38 @@ import { websiteActor } from '~/server/services/actor';
 import { restoreEssayVersion } from '~/server/services/essays';
 import { undoChange } from '~/server/services/undo';
 import { historyFilterSchema } from '~/utils/types/history';
-import {
-  createTRPCRouter,
-  editableProcedure,
-  protectedProcedure,
-} from '../trpc';
+import { createTRPCRouter, protectedProcedure } from '../trpc';
 
+// The database functions and services check what someone may see and change
 export const historyRouter = createTRPCRouter({
-  getChanges: editableProcedure
+  getChanges: protectedProcedure
     .input(historyFilterSchema.extend({ cursor: z.string().optional() }))
     .query(async ({ input: { cursor, ...filter }, ctx }) => {
       await ctx.logger.info('GetChanges', ctx.viewer);
 
-      return await getChanges({ db: ctx.prisma, filter, cursor });
+      return await getChanges({
+        db: ctx.prisma,
+        viewer: websiteActor(ctx.viewer),
+        filter,
+        cursor,
+      });
     }),
-  getChange: editableProcedure
+  getChange: protectedProcedure
     .input(z.string())
     .query(async ({ input, ctx }) => {
       await ctx.logger.info(`GetChange: ${input}`, ctx.viewer);
 
-      return await getChange({ db: ctx.prisma, id: input });
+      return await getChange({
+        db: ctx.prisma,
+        viewer: websiteActor(ctx.viewer),
+        id: input,
+      });
     }),
-  getAuthors: editableProcedure.query(async ({ ctx }) => {
+  getAuthors: protectedProcedure.query(async ({ ctx }) => {
     await ctx.logger.info('GetAuthors', ctx.viewer);
 
-    return await getChangeAuthors(ctx.prisma);
+    return await getChangeAuthors(ctx.prisma, websiteActor(ctx.viewer));
   }),
-  // The services check who may change something
   undoChange: protectedProcedure
     .input(z.string())
     .mutation(async ({ input, ctx }) => {

@@ -57,6 +57,14 @@ export type Entity = {
 export const isEntityType = (type: string): type is EntityType =>
   type in copySchemas;
 
+export const ESSAY_TYPES: EntityType[] = [
+  'essayDetails',
+  'essayDraft',
+  'essayPublished',
+];
+export const isEssayType = (type: string) =>
+  (ESSAY_TYPES as string[]).includes(type);
+
 /** Reads the copies of an entry in the change log */
 export const parseEntity = (entry: {
   entityType: string;

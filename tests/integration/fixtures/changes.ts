@@ -1,10 +1,10 @@
 import { prisma } from '~/server/db';
 import { type Actor } from '~/server/services/actor';
-import { saveEssayDraft } from '~/server/services/essays';
-import { createDocument, readEssays } from './essays';
+import { editEssayDraft } from '~/server/services/essay-edits';
+import { readEssays } from './essays';
 import { readTimeline } from './events';
 
-/** Claude has no tools for essays yet, so only a service can act for it */
+/** Without a request, for tests that need an edit by Claude */
 export const claude: Actor = {
   userId: 'test-edit',
   name: 'Test edit',
@@ -14,12 +14,13 @@ export const claude: Actor = {
 };
 
 export const editAsClaude = (pageId: string, revision: number, text: string) =>
-  saveEssayDraft({
+  editEssayDraft({
     db: prisma,
     actor: claude,
     pageId,
     revision,
-    document: createDocument(text),
+    // The block of `createDocument`
+    changes: [{ op: 'replace', id: 'a', block: { type: 'paragraph', text } }],
   });
 
 /** Oldest first */

@@ -2,11 +2,10 @@ import { createTRPCProxyClient, httpLink } from '@trpc/client';
 import superjson from 'superjson';
 import { GET, POST } from '~/app/api/trpc/[trpc]/route';
 import { type AppRouter } from '~/server/api/root';
-import { type UserRole } from '~/utils/types/auth';
-import { getClerkId } from '../fixtures/users';
+import { getClerkId, type Person } from '../fixtures/users';
 import { requestClerkId } from './fake-clerk';
 
-export type Visitor = UserRole | 'signed out';
+export type Visitor = Person | 'signed out';
 
 /** A client whose requests go to the site's own route, sent by this visitor */
 export const as = (visitor: Visitor) =>

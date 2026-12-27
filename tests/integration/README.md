@@ -20,6 +20,7 @@ It uses Vitest, with `vitest.integration.config.mts`. The tests in `src/test` us
 | `support/setup.ts`        | Before each test, clears the tables and adds one account for each role. Also replaces Clerk and `next/cache`.       |
 | `support/fake-clerk.ts`   | Keeps Clerk users in memory. `asClerkUser(id)` in `client.ts` sends requests as one of them. `ban(id)` bans one.    |
 | `support/client.ts`       | `as('edit')` is a tRPC client signed in with that role. `refusal(request)` gives the code and message of a refusal. |
+| `fixtures/users.ts`       | `seedEssayPeople(pageId)` adds an `owner`, `editor` and `viewer` of an essay, and an `outsider`, for `as('owner')`. |
 | `support/mcp.ts`          | `claudeFor('admin')` calls tools through `/mcp`, as Claude does for someone with that role.                         |
 | `support/tokens.ts`       | Signs access tokens with a made-up key. Clerk's own code checks them, without the network.                          |
 | `support/revalidated.ts`  | The pages that were revalidated since the test started                                                              |

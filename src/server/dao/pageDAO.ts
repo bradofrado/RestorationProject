@@ -1,3 +1,4 @@
+import { type Prisma } from '@prisma/client';
 import {
   type ComponentSettings,
   type EventPage,
@@ -49,15 +50,19 @@ export const findPage = async ({
 export const getPages = async ({
   db,
   isPublished,
+  where,
 }: {
   db: Db;
   isPublished?: boolean;
+  /** Such as only the essays that someone can see */
+  where?: Prisma.PageWhereInput;
 }) => {
   const pages = await db.page.findMany({
     include: { settings: { include: { data: true } } },
     where: {
       isDeleted: false,
       isPublished,
+      AND: where,
     },
   });
 

@@ -1,10 +1,12 @@
 import { type Prisma } from '@prisma/client';
 import { type HistoryFilter } from '~/utils/types/history';
-import { type EntityType, parseEntity } from '../change-copies';
+import { type EntityType, ESSAY_TYPES, parseEntity } from '../change-copies';
 import { describeEntity, getNames } from '../change-rows';
 import { type Db } from '../db';
+import { type Actor } from '../services/actor';
 import { ServiceError } from '../services/error';
-import { findChange, getUndoState } from '../services/undo';
+import { essayAccess, getOpenEssayIds } from '../services/essay-access';
+import { findChange, getUndoState, mayUndo } from '../services/undo';
 import { isSentBy } from './suggestionDAO';
 
 const PAGE_SIZE = 30;
@@ -12,16 +14,48 @@ const PAGE_SIZE = 30;
 const ENTITY_TYPES: Record<NonNullable<HistoryFilter['type']>, EntityType[]> = {
   event: ['event'],
   topic: ['topic'],
-  essay: ['essayDetails', 'essayDraft', 'essayPublished'],
+  essay: ESSAY_TYPES,
+};
+
+/**
+ * What someone may see of the change log. Editors see every change to the
+ * timeline, and everyone sees the changes to essays that they can open.
+ */
+const whereMaySee = async (
+  db: Db,
+  viewer: Actor
+): Promise<Prisma.ChangeWhereInput> => {
+  if (viewer.role === 'admin') return {};
+  const ids = await getOpenEssayIds(db, viewer);
+  if (viewer.role === 'edit') {
+    return {
+      entries: {
+        none: { entityType: { in: ESSAY_TYPES }, entityId: { notIn: ids } },
+      },
+    };
+  }
+  if (!ids.length) {
+    throw new ServiceError(
+      'UNAUTHORIZED',
+      'Only editors and people who can open an essay can see the history'
+    );
+  }
+  const ofTheirEssays = {
+    entityType: { in: ESSAY_TYPES },
+    entityId: { in: ids },
+  };
+  return { entries: { some: ofTheirEssays, every: ofTheirEssays } };
 };
 
 /** Newest first. The copies are left out, because essays are long. */
 export const getChanges = async ({
   db,
+  viewer,
   filter: { id, authorId, via, type, itemId },
   cursor,
 }: {
   db: Db;
+  viewer: Actor;
   filter: HistoryFilter;
   cursor?: string;
 }) => {
@@ -33,6 +67,7 @@ export const getChanges = async ({
     entries: type && {
       some: { entityType: { in: ENTITY_TYPES[type] }, entityId: itemId },
     },
+    AND: await whereMaySee(db, viewer),
   };
   const changes = await db.change.findMany({
     where,
@@ -67,16 +102,31 @@ export const getChanges = async ({
 };
 
 /** The old and new values of one change, and whether it can be undone */
-export const getChange = async ({ db, id }: { db: Db; id: string }) => {
-  const change = await findChange(db, id);
+export const getChange = async ({
+  db,
+  viewer,
+  id,
+}: {
+  db: Db;
+  viewer: Actor;
+  id: string;
+}) => {
+  const change = await findChange(db, id, await whereMaySee(db, viewer));
   if (!change) {
     throw new ServiceError('NOT_FOUND', 'This change does not exist');
   }
-  const names = await getNames(db);
+  const names = await getNames(db, viewer);
+  const editableIds = new Set<string>();
+  for (const { entityType, entityId } of change.entries) {
+    if (!entityId || !ESSAY_TYPES.some((type) => type === entityType)) continue;
+    const { canEdit } = await essayAccess(db, viewer, entityId);
+    if (canEdit) editableIds.add(entityId);
+  }
   return {
     id: change.id,
     isUndo: change.action === 'undo',
     undo: await getUndoState(db, change),
+    mayUndo: await mayUndo(db, viewer, change),
     entries: change.entries.map((entry) => {
       const entity = parseEntity(entry);
       return {
@@ -86,8 +136,10 @@ export const getChange = async ({ db, id }: { db: Db; id: string }) => {
         isNew: entity.before === null,
         title: getTitle(entity, entry.entityId ?? '', names.essays),
         rows: describeEntity(entity, names),
-        /** The sides that hold the text of an essay, which can be restored */
-        versions: getVersions(entity),
+        /** The sides with text that this person can restore */
+        versions: editableIds.has(entry.entityId ?? '')
+          ? getVersions(entity)
+          : [],
       };
     }),
   };
@@ -185,10 +237,14 @@ export const getTimelineChanges = async ({
   };
 };
 
-/** Everyone who changed something */
-export const getChangeAuthors = (db: Db) =>
+/** Everyone who changed something that this person can see */
+export const getChangeAuthors = async (db: Db, viewer: Actor) =>
   db.user.findMany({
-    where: { changes: { some: { status: 'APPLIED' } } },
+    where: {
+      changes: {
+        some: { status: 'APPLIED', AND: await whereMaySee(db, viewer) },
+      },
+    },
     select: { id: true, name: true },
     orderBy: { name: 'asc' },
   });

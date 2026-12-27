@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 
 type ServiceErrorCode =
   | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'BAD_REQUEST'
   | 'NOT_FOUND'
   | 'CONFLICT';

@@ -5,6 +5,7 @@ import {
   type ClerkAccount,
   connectAccount,
   dbToUser,
+  getVerifiedEmails,
 } from './accounts';
 import { prisma } from './db';
 
@@ -33,3 +34,9 @@ export const getAccount = async (): Promise<MaybeAccount> => {
 /** The one place that decides who someone is. Null when signed out or refused. */
 export const getViewer = async (): Promise<User | null> =>
   (await getAccount()).user ?? null;
+
+/** Asks Clerk, because the email in our own table may never have been verified */
+export const getViewerEmails = async (): Promise<string[]> => {
+  const clerkUser = await currentUser();
+  return clerkUser ? getVerifiedEmails(clerkUser) : [];
+};

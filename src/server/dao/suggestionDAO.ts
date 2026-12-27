@@ -47,7 +47,7 @@ export const getOwnSuggestions = async ({
       undoneBy: { select: { id: true } },
     },
   });
-  const names = await getNames(db);
+  const names = await getNames(db, null);
   const shown = changes.slice(0, OWN_PAGE_SIZE);
   return {
     suggestions: shown.map((change) => ({
@@ -185,7 +185,7 @@ export const getPendingSuggestions = async ({
     include: { entries: { orderBy: { seq: 'asc' } } },
   });
   const shown = changes.slice(0, REVIEW_PAGE_SIZE);
-  const names = await getNames(db);
+  const names = await getNames(db, null);
   const knownSites = await getKnownSites(db);
 
   const entries = shown.flatMap(({ id: changeId, entries }) =>

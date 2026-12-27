@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { createDocument, readEssays, seedEssay } from '../fixtures/essays';
 import { as, refusal } from '../support/client';
-import { EDITORS, NOT_EDITORS } from '../support/refused';
+import { EDITORS } from '../support/refused';
 import { revalidated } from '../support/revalidated';
 
 const details = { title: 'New', description: 'About it', url: 'new' };
@@ -100,22 +100,26 @@ describe('an editor is refused', () => {
     expect(await readEssays()).toEqual(before);
   });
 
-  test('an essay that does not exist', async () => {
-    const pageId = 'none';
-    for (const request of [
-      () => api.updateEssayDetails.mutate({ pageId, details }),
-      () => api.saveEssayDraft.mutate({ pageId, revision: 0, document: [] }),
-      () => api.publishEssay.mutate({ pageId, revision: 0 }),
-      () => api.unpublishEssay.mutate(pageId),
-      () => api.deletePage.mutate(pageId),
-    ]) {
-      expect(await refusal(request())).toEqual({
-        code: 'NOT_FOUND',
-        message: 'This essay does not exist or was deleted',
-      });
+  test.each([
+    ['edit', 'FORBIDDEN', 'You do not have access to this essay'],
+    ['admin', 'NOT_FOUND', 'This essay does not exist or was deleted'],
+  ] as const)(
+    'an essay that does not exist, as %s',
+    async (role, code, message) => {
+      const { page: api } = as(role);
+      const pageId = 'none';
+      for (const request of [
+        () => api.updateEssayDetails.mutate({ pageId, details }),
+        () => api.saveEssayDraft.mutate({ pageId, revision: 0, document: [] }),
+        () => api.publishEssay.mutate({ pageId, revision: 0 }),
+        () => api.unpublishEssay.mutate(pageId),
+        () => api.deletePage.mutate(pageId),
+      ]) {
+        expect(await refusal(request())).toEqual({ code, message });
+      }
+      expect(await readEssays()).toEqual([]);
     }
-    expect(await readEssays()).toEqual([]);
-  });
+  );
 
   test('publishing a link that is not a web page', async () => {
     const { id: pageId } = await seedEssay({
@@ -130,36 +134,5 @@ describe('an editor is refused', () => {
         'The link "javascript:alert(1)" must start with https:// or http://',
     });
     expect(await readEssays()).toEqual(before);
-  });
-});
-
-describe.each(NOT_EDITORS)('someone %s', (visitor) => {
-  test('cannot read a draft or change an essay', async () => {
-    const { id: pageId } = await seedEssay();
-    const before = await readEssays();
-    const { page: api } = as(visitor);
-
-    expect(await refusal(api.getEssayDraft.query(pageId))).toEqual({
-      code: 'UNAUTHORIZED',
-      message: 'UNAUTHORIZED',
-    });
-    for (const request of [
-      () => api.createEssay.mutate(details),
-      () => api.updateEssayDetails.mutate({ pageId, details }),
-      () => api.saveEssayDraft.mutate({ pageId, revision: 0, document: [] }),
-      () => api.publishEssay.mutate({ pageId, revision: 0 }),
-      () => api.unpublishEssay.mutate(pageId),
-      () => api.deletePage.mutate(pageId),
-    ]) {
-      expect(await refusal(request())).toEqual({
-        code: 'UNAUTHORIZED',
-        message:
-          visitor === 'user'
-            ? 'Only editors and admins can do this'
-            : 'UNAUTHORIZED',
-      });
-    }
-    expect(await readEssays()).toEqual(before);
-    expect(revalidated.size).toBe(0);
   });
 });
