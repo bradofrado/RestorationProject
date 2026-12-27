@@ -37,7 +37,13 @@ const quote = text().describe(
 );
 const note = text()
   .optional()
-  .describe('Shown to readers with the link, such as a title or page number');
+  .describe(
+    'Shown to readers with the link, such as a title or page number. Says so when the link is a secondary site because no original was found.'
+  );
+
+/** Both tools that write links say this, because not every app shows the guide */
+const PREFER_ORIGINALS =
+  'Look first for the original source, such as on the Joseph Smith Papers, in the Church History Library, in the BYU digital collections or as a scan on archive.org. Link to a secondary site that quotes it only when no original can be found, and say so in the note.';
 
 const eventFields = {
   date: date
@@ -197,8 +203,7 @@ const listTopicsTool = defineTool({
 const addEventsTool = defineTool({
   name: 'add_events',
   title: 'Add events',
-  description:
-    'Adds 1 to 50 events as one change that can be undone together. Every event needs a link, and a quote for each link. If some may already be there, it adds nothing and returns those. Show the person the events and wait for a yes first.',
+  description: `Adds 1 to 50 events as one change that can be undone together. Every event needs a link, and a quote for each link. ${PREFER_ORIGINALS} If some may already be there, it adds nothing and returns those. Show the person the events and wait for a yes first.`,
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -269,8 +274,7 @@ const addEventsTool = defineTool({
 const updateEventsTool = defineTool({
   name: 'update_events',
   title: 'Update events',
-  description:
-    'Changes 1 to 50 events as one change that can be undone together. Send only the fields that change. A new link, date or text needs a quote, but fixing typos in the text does not. Show the person the changes and wait for a yes first.',
+  description: `Changes 1 to 50 events as one change that can be undone together. Send only the fields that change. A new link, date or text needs a quote, but fixing typos in the text does not. For a new link: ${PREFER_ORIGINALS} Show the person the changes and wait for a yes first.`,
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

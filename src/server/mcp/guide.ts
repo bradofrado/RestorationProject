@@ -7,6 +7,11 @@ Before adding an event
 - Open the source and copy the passage that supports the event, exactly as it is written there. Never write a link or a quote from memory. If you cannot open the source, ask the person to paste the passage.
 - Show the person the events, with their dates, links and quotes, and wait for a yes before you add, change or delete anything.
 
+Sources
+- Look for the original first: the document itself, as a scan or a transcript, such as on the Joseph Smith Papers, in the Church History Library, in the BYU digital collections or on archive.org.
+- When a site such as FAIR, Mormonr or MormonThink quotes an original, follow its citation and link to the original instead. Copy the passage from the original, because the site may have shortened or changed it.
+- Use a secondary site only when you cannot find the original, and say so in the note of the link, such as "Quoted by FAIR, original not found". Tell the person too.
+
 Dates
 - Write 1830-04-06, 1830-04 or 1830. When the day or month is not known, leave it out rather than guess.
 
