@@ -34,6 +34,9 @@ export const useActiveYear = <T extends string | number>({
   /** Years that scrolling wrote to the URL and that have not come back yet */
   const writtenYears = useRef<string[]>([]);
 
+  /** Where to go once every event is there, if it was not there before */
+  const waiting = useRef<() => void>();
+
   const activate = useCallback((year: string) => {
     activeRef.current = year;
     setActiveYear(year);
@@ -43,9 +46,15 @@ export const useActiveYear = <T extends string | number>({
     (year: T) => {
       const container = containerRef.current;
       const section = container?.querySelector(`[data-year="${year}"]`);
-      if (!container || !section) return;
+      if (!container) return;
 
       clearTimeout(urlTimer.current);
+      if (!section) {
+        activate(String(year));
+        waiting.current = () => scrollToYear(year);
+        return;
+      }
+      waiting.current = undefined;
       container.scrollTop +=
         section.getBoundingClientRect().top -
         container.getBoundingClientRect().top;
@@ -59,9 +68,14 @@ export const useActiveYear = <T extends string | number>({
       const container = containerRef.current;
       const event = container?.querySelector(`[data-event="${id}"]`);
       const year = event?.closest<HTMLElement>('[data-year]')?.dataset.year;
-      if (!container || !event || !year) return;
+      if (!container) return;
 
       clearTimeout(urlTimer.current);
+      if (!event || !year) {
+        waiting.current = () => scrollToEvent(id);
+        return;
+      }
+      waiting.current = undefined;
       container.scrollTop +=
         event.getBoundingClientRect().top -
         container.getBoundingClientRect().top -
@@ -120,5 +134,8 @@ export const useActiveYear = <T extends string | number>({
     }
   }, [topicId, yearParam, eventId, target, scrollToYear, scrollToEvent]);
 
-  return { containerRef, activeYear, scrollToYear, onScroll };
+  /** Call this once every event is there */
+  const onLoaded = useCallback(() => waiting.current?.(), []);
+
+  return { containerRef, activeYear, scrollToYear, onScroll, onLoaded };
 };

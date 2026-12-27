@@ -1,9 +1,9 @@
-import { hasTopic, type PublicEvent, type TopicCount } from './events';
+import { type PublicEvent, type TopicCount } from './events';
 import { formatEventDate, getYear } from './event-date';
 import { getSource } from './sources';
 import { type TimelineCategory } from './types/timeline';
 
-const getTopicName = (name: string) =>
+export const getTopicName = (name: string) =>
   name === 'D&C/Revelations' ? 'Revelations' : name;
 
 /**
@@ -46,12 +46,21 @@ export const getTopics = (
   categories: TimelineCategory[],
   events: PublicEvent[]
 ): TopicCount[] =>
-  categories
+  countTopics(
+    categories,
+    events.map(({ topics }) => ({ topicIds: topics.map(({ id }) => id) }))
+  );
+
+export const countTopics = (
+  topics: Pick<TimelineCategory, 'id' | 'name' | 'pageId'>[],
+  events: { topicIds: number[] }[]
+): TopicCount[] =>
+  topics
     .map(({ id, name, pageId }) => ({
       id,
       name: getTopicName(name),
       pageId,
-      count: events.filter((event) => hasTopic(event, id)).length,
+      count: events.filter(({ topicIds }) => topicIds.includes(id)).length,
     }))
     .filter(({ count }) => count > 0)
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'en'));

@@ -1,6 +1,8 @@
 import userEvent from '@testing-library/user-event';
 import { QueryStateProvider } from '~/utils/components/hooks/query-state';
+import { TimelineEvents } from '~/utils/components/Timeline/timeline-events';
 import { TimelineView } from '~/utils/components/Timeline/timeline-view';
+import { type PublicEvent } from '~/utils/events';
 import { getEvents, getTopics } from '~/utils/get-events';
 import { createCategory, createItem } from './fixtures';
 import { setUrl } from './navigation-mock';
@@ -42,19 +44,32 @@ const categories = [
   }),
 ];
 
-const renderTimeline = (url = '/timeline') => {
+const allEvents = getEvents(categories);
+/** With only some of the events, until the function it returns is called */
+const renderTimeline = (url = '/timeline', first?: PublicEvent[]) => {
   setUrl(url);
-  const events = getEvents(categories);
-  render(
+  const view = (list: React.ReactNode) => (
     <QueryStateProvider>
       <TimelineView
-        events={events}
-        topics={getTopics(categories, events)}
+        entries={allEvents.map(({ id, year, topics }) => ({
+          id,
+          year,
+          topicIds: topics.map((topic) => topic.id),
+        }))}
+        topics={getTopics(categories, allEvents)}
         essays={[{ id: 'essay', title: 'The plates', url: 'plates' }]}
-      />
+      >
+        {list}
+      </TimelineView>
     </QueryStateProvider>
   );
-  return userEvent.setup();
+  const all = <TimelineEvents key="all" events={allEvents} />;
+  const { rerender } = render(
+    view(first ? <TimelineEvents key="first" events={first} isPartial /> : all)
+  );
+  return Object.assign(userEvent.setup(), {
+    loadAll: () => rerender(view(all)),
+  });
 };
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -100,13 +115,15 @@ beforeEach(() => {
     .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
     .mockImplementation(function (this: HTMLElement) {
       const parent = this.parentElement;
+      const getIndex = () =>
+        Array.from(parent?.children ?? [])
+          .filter((x) => !(x as HTMLElement).hidden && !x.matches('.hidden'))
+          .indexOf(this);
       const top =
         this.dataset.year && parent
-          ? Array.from(parent.children).indexOf(this) * YEAR_HEIGHT -
-            parent.scrollTop
+          ? getIndex() * YEAR_HEIGHT - parent.scrollTop
           : this.dataset.event && parent
-          ? parent.getBoundingClientRect().top +
-            Array.from(parent.children).indexOf(this) * 100
+          ? parent.getBoundingClientRect().top + getIndex() * 100
           : 0;
       return { top } as DOMRect;
     });
@@ -212,8 +229,49 @@ describe('<TimelineView/>', () => {
     ).toHaveAttribute('href', '/essays/plates');
   });
 
+  describe('while only the first events are there', () => {
+    const [, translation, missouri, kirtland] = allEvents;
+    const first = [translation, missouri].flatMap((x) => x ?? []);
+
+    it('already has every topic and year', () => {
+      renderTimeline('/timeline?year=1829', first);
+      expect(getTexts()).toEqual(['Translation', 'Missouri']);
+      expect(button(/All topics/)).toHaveTextContent('6');
+      expect(button('1836, 1 event')).toBeEnabled();
+      expect(highlighted()).toEqual(['1829, 1 event']);
+    });
+
+    it('keeps the reader in the same place when the others arrive', () => {
+      const { loadAll } = renderTimeline('/timeline?year=1829', first);
+      scrollTo(300);
+      loadAll();
+      expect(getTexts()).toEqual(allTexts);
+      expect(events().scrollTop).toBe(YEAR_HEIGHT + 300);
+      expect(highlighted()).toEqual(['1829, 1 event']);
+    });
+
+    it('goes to a year that was picked before it was there', async () => {
+      const user = renderTimeline('/timeline?year=1829', first);
+      await user.click(button('1836, 1 event'));
+      expect(highlighted()).toEqual(['1836, 1 event']);
+      user.loadAll();
+      expect(events().scrollTop).toBe(3 * YEAR_HEIGHT);
+      expect(highlighted()).toEqual(['1836, 1 event']);
+    });
+
+    it('stays at the event that a link opened', () => {
+      const { loadAll } = renderTimeline(
+        `/timeline?event=${kirtland?.id ?? ''}`,
+        kirtland && [kirtland]
+      );
+      loadAll();
+      expect(getTexts()).toEqual(allTexts);
+      expect(highlighted()).toEqual(['1836, 1 event']);
+    });
+  });
+
   describe('a link to an event', () => {
-    const [, , , , announcement, interview] = getEvents(categories);
+    const [, , , , announcement, interview] = allEvents;
     const linked = () =>
       screen
         .getAllByTestId('timeline-event')

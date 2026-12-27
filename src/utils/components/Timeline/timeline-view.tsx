@@ -1,39 +1,34 @@
 'use client';
 
 import Link from 'next/link';
-import { memo, useMemo, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
+import { type TimelineOverview } from '~/server/dao/timelineDAO';
+import { getChartYears, getYearRange, LAST_CHART_YEAR } from '~/utils/events';
+import { getPageUrl } from '~/utils/get-page-url';
 import {
-  countLabel,
-  DEFAULT_YEAR,
-  getChartYears,
-  getYearRange,
-  hasTopic,
-  LAST_CHART_YEAR,
-  type PublicEvent,
-  type TopicCount,
-} from '~/utils/events';
-import { getEventUrl, getPageUrl } from '~/utils/get-page-url';
-import { type EventPage } from '~/utils/types/page';
+  type ChartYear,
+  getOpening,
+  toChartYear,
+} from '~/utils/timeline-opening';
 import { useQueryState } from '../hooks/query-state';
 import { Band } from '../public/band';
 import { FilterList } from '../public/filter-list';
 import { YearChart, type YearBar } from '../public/year-chart';
+import { TimelineListContext } from './timeline-events';
 import { useActiveYear } from './use-active-year';
-
-type Year = number | 'later';
 
 /** Room for the chart above the events, the same as `scroll-mt` below */
 const CHART_HEIGHT = 300;
 
-interface TimelineViewProps {
-  events: PublicEvent[];
-  topics: TopicCount[];
-  /** Published essays, which topics can link to */
-  essays: Pick<EventPage, 'id' | 'title' | 'url'>[];
-}
+type TimelineViewProps = TimelineOverview & {
+  /** `TimelineEvents`, which can arrive later than the rest */
+  children: ReactNode;
+};
 
-const toYear = ({ year }: PublicEvent): Year =>
-  year > LAST_CHART_YEAR ? 'later' : year;
+const getRangeLabel = (
+  { first, last }: { first: number; last: number },
+  separator: string
+) => (first === last ? String(first) : `${first}${separator}${last}`);
 
 const getTick = (year: number, hasLaterBar: boolean) =>
   // The label of the last bar needs the space next to 1845
@@ -41,63 +36,58 @@ const getTick = (year: number, hasLaterBar: boolean) =>
     ? String(year)
     : undefined;
 
-export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
-  const [yearParam, setYear] = useQueryState<Year>({ key: 'year' });
+export const TimelineView = ({
+  entries,
+  topics,
+  essays,
+  children,
+}: TimelineViewProps) => {
+  const [yearParam, setYear] = useQueryState<ChartYear>({ key: 'year' });
   const [topicParam, setTopic] = useQueryState<number>({ key: 'topic' });
-
   const [eventParam, setEvent] = useQueryState<number>({ key: 'event' });
 
-  const linkedEvent = events.find(({ id }) => id === eventParam);
-  const requestedTopic = topics.find(({ id }) => id === topicParam);
-  // A link to an event has to show it, even if its topics changed since
-  const topic =
-    linkedEvent && !hasTopic(linkedEvent, requestedTopic?.id)
-      ? undefined
-      : requestedTopic;
+  const {
+    topic,
+    year: target,
+    linkedId,
+    inTopic,
+    startId,
+  } = useMemo(
+    () =>
+      getOpening(entries, topics, {
+        year: yearParam,
+        topic: topicParam,
+        event: eventParam,
+      }),
+    [entries, topics, yearParam, topicParam, eventParam]
+  );
   const topicId = topic?.id;
-  const topicEvents = useMemo(
-    () => events.filter((event) => hasTopic(event, topicId)),
-    [events, topicId]
-  );
 
-  const range = getYearRange(events);
+  const range = getYearRange(entries);
   const later = getYearRange(
-    events.filter(({ year }) => year > LAST_CHART_YEAR)
+    entries.filter(({ year }) => year > LAST_CHART_YEAR)
   );
-  const years: Year[] = getChartYears(events);
+  const years: ChartYear[] = getChartYears(entries);
   if (later) years.push('later');
+  const laterLabel = later ? getRangeLabel(later, '–') : '';
 
-  const groups = useMemo(() => groupByYear(topicEvents), [topicEvents]);
-  const getCount = (year: Year) =>
-    groups.find((group) => group.year === year)?.events.length ?? 0;
+  const getCount = (year: ChartYear) =>
+    inTopic.filter((entry) => toChartYear(entry.year) === year).length;
 
-  const getTarget = (): Year => {
-    if (linkedEvent) return toYear(linkedEvent);
-    const requested =
-      typeof yearParam === 'number' && yearParam > LAST_CHART_YEAR
-        ? 'later'
-        : yearParam;
-    const isKnown = requested !== undefined && years.includes(requested);
-    const first = groups[0]?.year ?? DEFAULT_YEAR;
-    if (!isKnown && topic) return first;
+  const { containerRef, activeYear, scrollToYear, onScroll, onLoaded } =
+    useActiveYear({
+      target,
+      yearParam,
+      topicId,
+      eventId: linkedId,
+    });
+  const selected = years.find((year) => String(year) === activeYear) ?? target;
 
-    // A year without events opens the next one that has some
-    const start = years.indexOf(isKnown ? requested : DEFAULT_YEAR);
-    return (
-      years.slice(Math.max(start, 0)).find((year) => getCount(year) > 0) ??
-      groups[groups.length - 1]?.year ??
-      first
-    );
-  };
-  const target = getTarget();
-  const { containerRef, activeYear, scrollToYear, onScroll } = useActiveYear({
-    target,
-    yearParam,
-    topicId,
-    eventId: linkedEvent?.id,
-  });
-  const selected =
-    groups.find(({ year }) => String(year) === activeYear)?.year ?? target;
+  // Stays the same while scrolling, so that the events are not drawn again
+  const list = useMemo(
+    () => ({ containerRef, topicId, linkedId, startId, laterLabel, onLoaded }),
+    [containerRef, topicId, linkedId, startId, laterLabel, onLoaded]
+  );
 
   if (!range) {
     return (
@@ -108,15 +98,12 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
     );
   }
 
-  const bars = years.map((year): YearBar<Year> => {
+  const bars = years.map((year): YearBar<ChartYear> => {
     const count = getCount(year);
     if (year === 'later' && later) {
       return {
         value: year,
-        label:
-          later.first === later.last
-            ? String(later.first)
-            : `${later.first} to ${later.last}`,
+        label: getRangeLabel(later, ' to '),
         count,
         tick: `${later.first}+`,
       };
@@ -130,9 +117,8 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
   });
 
   const essay = essays.find(({ id }) => id === topic?.pageId);
-  const laterLabel = bars[bars.length - 1]?.label.replace(' to ', '–') ?? '';
 
-  const onYear = (year: Year) => {
+  const onYear = (year: ChartYear) => {
     scrollToYear(year);
     setYear(year);
     setEvent(undefined);
@@ -173,7 +159,7 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
           <FilterList<number | undefined>
             title="Topics"
             options={[
-              { value: undefined, name: 'All topics', count: events.length },
+              { value: undefined, name: 'All topics', count: entries.length },
               ...topics.map(({ id, name, count }) => ({
                 value: id,
                 name,
@@ -203,11 +189,9 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
               tabIndex={0}
               className="relative -mx-1 h-[max(320px,calc(100dvh-300px))] scroll-mt-[300px] scroll-pt-20 overflow-y-auto px-1 md:h-[max(320px,calc(100dvh-372px))]"
             >
-              <YearSections
-                groups={groups}
-                laterLabel={laterLabel}
-                linkedId={linkedEvent?.id}
-              />
+              <TimelineListContext.Provider value={list}>
+                {children}
+              </TimelineListContext.Provider>
             </div>
           </div>
         </div>
@@ -215,135 +199,3 @@ export const TimelineView = ({ events, topics, essays }: TimelineViewProps) => {
     </>
   );
 };
-
-interface YearGroup {
-  year: Year;
-  events: PublicEvent[];
-}
-
-const groupByYear = (events: PublicEvent[]): YearGroup[] => {
-  const groups: YearGroup[] = [];
-  for (const event of events) {
-    const year = toYear(event);
-    const last = groups[groups.length - 1];
-    if (last?.year === year) last.events.push(event);
-    else groups.push({ year, events: [event] });
-  }
-  return groups;
-};
-
-interface YearSectionsProps {
-  groups: YearGroup[];
-  /** The heading of the years that share the last bar */
-  laterLabel: string;
-  /** The event that the URL links to */
-  linkedId: number | undefined;
-}
-
-/** Memoized, because scrolling renders the chart again for every new year */
-const YearSections = memo(function YearSections({
-  groups,
-  laterLabel,
-  linkedId,
-}: YearSectionsProps) {
-  return (
-    <>
-      {groups.map(({ year, events }) => (
-        // The last year fills the container, so that it can reach the top
-        <section
-          key={year}
-          data-year={year}
-          aria-labelledby={`year-${year}`}
-          className="last:min-h-full"
-        >
-          <h2
-            id={`year-${year}`}
-            className="sticky top-0 bg-white pb-4 pt-2 font-serif text-5xl leading-[1.1] md:pt-0"
-          >
-            {year === 'later' ? laterLabel : year}
-            <span className="sr-only">
-              , {countLabel(events.length, 'event')}
-            </span>
-          </h2>
-          {events.map((event) => (
-            <TimelineEvent
-              key={event.id}
-              event={event}
-              isLinked={event.id === linkedId}
-            />
-          ))}
-        </section>
-      ))}
-    </>
-  );
-});
-
-const CopyLink = ({ event }: { event: PublicEvent }) => {
-  const [label, setLabel] = useState('Copy link');
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        new URL(getEventUrl(event.id), window.location.origin).href
-      );
-      setLabel('Copied');
-    } catch {
-      setLabel('Could not copy');
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={() => void copy()}
-      className="min-h-[44px] self-start text-[15px] text-grey underline underline-offset-[3px] hover:text-red"
-    >
-      <span aria-live="polite">{label}</span>
-      <span className="sr-only"> to the event of {event.date}</span>
-    </button>
-  );
-};
-
-interface TimelineEventProps {
-  event: PublicEvent;
-  isLinked: boolean;
-}
-
-const TimelineEvent = ({ event, isLinked }: TimelineEventProps) => (
-  <article
-    data-testid="timeline-event"
-    data-event={event.id}
-    aria-current={isLinked || undefined}
-    className={`flex flex-wrap gap-x-10 gap-y-2 border-t border-rule py-[26px] ${
-      isLinked ? 'bg-tint px-4' : ''
-    }`}
-  >
-    <div className="flex flex-[1_1_170px] flex-col gap-1">
-      <p className="font-semibold text-red">{event.date}</p>
-      <p className="text-[15px] leading-tight text-grey">
-        {event.topics.map(({ name }) => name).join(', ')}
-      </p>
-      <CopyLink event={event} />
-    </div>
-    <div className="flex min-w-0 flex-[999_1_300px] flex-col gap-3.5">
-      <p className="max-w-[660px] whitespace-pre-line text-pretty font-serif text-[19px] leading-[1.6] [overflow-wrap:anywhere]">
-        {event.text}
-      </p>
-      <ul className="flex max-w-[620px] flex-col gap-2.5 text-[15px] leading-normal">
-        {event.sources.map(({ title, archive, note, link }, i) => (
-          <li key={i} className="[overflow-wrap:anywhere]">
-            <a
-              href={link}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-red underline underline-offset-[3px] hover:text-red-dark"
-            >
-              {title} · {archive}
-            </a>
-            {note && <span className="block text-grey">{note}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  </article>
-);

@@ -30,10 +30,7 @@ export interface PublicEvent {
   sources: Source[];
 }
 
-export const hasTopic = (event: PublicEvent, topicId: number | undefined) =>
-  topicId === undefined || event.topics.some(({ id }) => id === topicId);
-
-export const getYearRange = (events: PublicEvent[]) => {
+export const getYearRange = (events: { year: number }[]) => {
   const first = events[0]?.year;
   const last = events[events.length - 1]?.year;
   return first === undefined || last === undefined
@@ -42,7 +39,7 @@ export const getYearRange = (events: PublicEvent[]) => {
 };
 
 /** Every year from the first event to 1845, with or without events */
-export const getChartYears = (events: PublicEvent[]): number[] => {
+export const getChartYears = (events: { year: number }[]): number[] => {
   const first = events[0]?.year;
   if (first === undefined) return [];
 
