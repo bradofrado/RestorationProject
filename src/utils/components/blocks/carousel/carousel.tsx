@@ -1,4 +1,6 @@
-import { type FC } from 'react';
+'use client';
+
+import { type FC, useState } from 'react';
 import { type DataComponent } from '../utils/types';
 import {
   Carousel,
@@ -10,11 +12,7 @@ import {
 import z from 'zod';
 import { useParseSettings } from '../utils/parse-settings';
 import { SettingsComponentSettingsSchema } from '../utils/settings-component';
-import {
-  ImageBlock,
-  type ImageSettings,
-  imageSettingsSchema,
-} from '../image/image';
+import { ImageButton, imageSettingsSchema, Lightbox } from '../image/image';
 
 export const carouselSettingsSchema = SettingsComponentSettingsSchema.extend({
   images: z.array(
@@ -34,6 +32,7 @@ export const CarouselBlock: FC<DataComponent> = ({ data }) => {
     margin: 0,
     color: '#000',
   });
+  const [openIndex, setOpenIndex] = useState<number>();
 
   if (settings.images.length === 0) return <PlaceHolder />;
 
@@ -43,16 +42,11 @@ export const CarouselBlock: FC<DataComponent> = ({ data }) => {
         <CarouselContent>
           {settings.images.map(({ url, alt }, index) => (
             <CarouselItem key={index}>
-              <ImageBlock
-                data={{
-                  content: url,
-                  properties: JSON.stringify({
-                    margin: settings.margin,
-                    color: settings.color,
-                    height: settings.height,
-                    alt,
-                  } satisfies ImageSettings),
-                }}
+              <ImageButton
+                url={url}
+                alt={alt}
+                height={settings.height}
+                onClick={() => setOpenIndex(index)}
               />
             </CarouselItem>
           ))}
@@ -60,6 +54,13 @@ export const CarouselBlock: FC<DataComponent> = ({ data }) => {
         <CarouselPrevious />
         <CarouselNext />
       </Carousel>
+      {openIndex !== undefined && (
+        <Lightbox
+          images={settings.images}
+          startIndex={openIndex}
+          onClose={() => setOpenIndex(undefined)}
+        />
+      )}
     </>
   );
 };
